@@ -34,6 +34,8 @@ Funciona en **Microsoft Edge**, **Chrome**, **Safari en Mac** y **Safari en iPho
 - ❌ **No envía a Isla de Pascua**, o no hay stock.
 - ⚪ **Sin dato**: por ejemplo, fichas de catálogo con varias opciones de compra.
 
+Si en Mercado Libre eliges una dirección fuera de la isla (por ejemplo, para comprarle a alguien en el continente), las etiquetas siguen indicando si el producto llega a Isla de Pascua, pero los que no llegan ya no se ven atenuados.
+
 **Un panel 🗿** abajo a la derecha muestra cuántos productos llegan. Tócalo para plegarlo o desplegarlo; en el teléfono parte plegado. Desplegado tiene:
 
 - **Ocultar los que no llegan** y **Ocultar sin dato**.
@@ -111,7 +113,7 @@ Como la app no está firmada por Apple, Safari desactiva "Permitir extensiones s
 
 | Versión | Novedades | Edge | iPhone (GitHub) |
 |---|---|---|---|
-| **1.1.7** | Si Mercado Libre no indica de qué cuenta es la cotización, el precio exacto se usa solo en esa página y no se guarda. La revisión de fichas también se guarda por cuenta. Pruebas automáticas en GitHub. | Se sube cuando aprueben la 1.1.6 | Lista para publicar |
+| **1.1.7** | Si Mercado Libre no indica de qué cuenta es la cotización, el precio exacto se usa solo en esa página y no se guarda. La revisión de fichas también se guarda por cuenta. Con una dirección elegida fuera de la isla, ya no atenúa los productos que no llegan (las etiquetas siguen como referencia). Pruebas automáticas en GitHub. | Se sube cuando aprueben la 1.1.6 | Lista para publicar |
 | **1.1.6** | La extensión ya no revisa la página sin parar (ahorra batería). Los precios guardados se separan por cuenta y dirección, y el panel tiene un botón **↻ Actualizar envíos**. Si no detecta meli+, lo dice en vez de suponer "sin meli+". | En revisión (enviada el 15/11/2026) | ✅ Publicada |
 | **1.1.5** | Con sesión iniciada, el costo y la fecha salen de la calculadora de envíos de Mercado Libre para tu dirección: es el valor exacto, también en productos grandes. | ✅ Publicada | ✅ Publicada |
 | **1.1.4** | Panel plegable (plegado por defecto en el teléfono) y por debajo de los avisos de Mercado Libre, para poder cerrarlos. | Incluida en 1.1.5 | ✅ |

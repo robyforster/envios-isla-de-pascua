@@ -167,6 +167,7 @@
       ctxPromise = realQuote(id).then((q) => {
         if (q) firstQuote.set(id, q);
         pageCtx = (q && q.ctx) || null;
+        setAway(!!(q && q.away));
         return { exact: !!(q && !q.away), ctx: pageCtx };
       });
     }
@@ -187,6 +188,7 @@
     ctxPromise = null;
     pageCtx = null;
     calcOff = false;
+    setAway(false);
     counts.pending = 0;
     document.querySelectorAll(".ipc-card").forEach((c) => {
       c.classList.remove("ipc-card", "ipc-pending", "ipc-ok", "ipc-no", "ipc-unknown", "ipc-hidden");
@@ -196,6 +198,16 @@
     });
     pdp.id = null;
     scan();
+  }
+
+  // Dirección elegida en Mercado Libre fuera de la isla (p. ej. comprando para alguien en
+  // el continente): las etiquetas siguen diciendo si llega a Isla de Pascua, pero no se
+  // atenúan los productos, porque para esa compra sí pueden servir.
+  let away = false;
+  function setAway(v) {
+    away = v;
+    document.documentElement.classList.toggle("ipc-away", v);
+    showDetected();
   }
 
   // ---------- consulta ----------
@@ -678,6 +690,13 @@
       : meliInfo && meliInfo.member === false ? "Detectado: sin meli+"
       : "meli+ no detectado: elige tu plan";
     if (d.textContent !== t) d.textContent = t;
+    let a = panel.querySelector(".ipc-away-note");
+    if (away && !a) {
+      a = document.createElement("div");
+      a.className = "ipc-away-note";
+      a.textContent = "Tu dirección elegida no es de Isla de Pascua: no se atenúan productos.";
+      panel.insertBefore(a, d);
+    } else if (!away && a) a.remove();
   }
 
   // ---------- iPhone: quedarse en Safari ----------

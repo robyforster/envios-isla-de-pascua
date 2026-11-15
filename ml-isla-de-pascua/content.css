@@ -11,6 +11,8 @@
 .ipc-badge[data-status="unknown"] { background: #f1f1f1; color: #666; }
 
 .ipc-no { opacity: 0.45; }
+/* Dirección elegida fuera de la isla: se informa, pero no se atenúa */
+.ipc-away .ipc-no { opacity: 1; }
 .ipc-hidden { display: none !important; }
 
 .ipc-pdp {
@@ -61,6 +63,7 @@
 #ipc-panel select { margin-left: 4px; font: inherit; }
 #ipc-panel .ipc-refresh { display: block; margin: 6px 0 2px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid #ccc; border-radius: 6px; background: #f7f7f7; color: #333; }
 #ipc-panel .ipc-detected { font-size: 11px; color: #666; }
+#ipc-panel .ipc-away-note { font-size: 11px; color: #8a5a00; margin-top: 4px; max-width: 260px; }
 
 /* Mercado Libre fija la altura de cada casilla de la grilla (height: 100%).
    Con la etiqueta, la tarjeta queda más alta y se montaba sobre la fila o el

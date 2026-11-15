@@ -15,7 +15,7 @@
 
 (() => {
   // Estilos de la extensión
-  const css = ".ipc-badge {\n  font: 600 12px/1.35 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  margin: 6px 8px 8px;\n  padding: 5px 8px;\n  border-radius: 6px;\n  background: #eef2f5;\n  color: #333;\n}\n.ipc-badge[data-status=\"ok\"] { background: #e3f6e8; color: #0b6b2b; }\n.ipc-badge[data-status=\"no\"] { background: #fde8e8; color: #9b1c1c; }\n.ipc-badge[data-status=\"unknown\"] { background: #f1f1f1; color: #666; }\n\n.ipc-no { opacity: 0.45; }\n.ipc-hidden { display: none !important; }\n\n.ipc-pdp {\n  font: 600 14px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;\n  padding: 8px 12px;\n  margin: 0 0 12px;\n  border-radius: 8px;\n  background: #eef2f5;\n}\n.ipc-pdp[data-status=\"ok\"] { background: #e3f6e8; color: #0b6b2b; }\n.ipc-pdp[data-status=\"no\"] { background: #fde8e8; color: #9b1c1c; }\n\n#ipc-panel {\n  position: fixed;\n  right: 16px;\n  bottom: 16px;\n  /* Por debajo de las ventanas de Mercado Libre (p. ej. \"Abre la app\"), que deben\n     poder cerrarse; por encima del contenido normal de la página. */\n  z-index: 900;\n  background: #fff;\n  color: #222;\n  border: 1px solid #ddd;\n  border-radius: 10px;\n  box-shadow: 0 6px 24px rgba(0,0,0,.18);\n  padding: 10px 14px;\n  font: 13px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;\n  min-width: 210px;\n}\n#ipc-panel .ipc-head {\n  all: unset;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  cursor: pointer;\n  margin-bottom: 6px;\n}\n#ipc-panel .ipc-title { font-weight: 700; }\n#ipc-panel .ipc-stats { color: #444; white-space: nowrap; }\n#ipc-panel .ipc-chevron { margin-left: auto; color: #888; }\n#ipc-panel.ipc-collapsed { padding: 6px 12px; min-width: 0; }\n#ipc-panel.ipc-collapsed .ipc-head { margin-bottom: 0; }\n#ipc-panel.ipc-collapsed .ipc-name { display: none; }\n#ipc-panel.ipc-collapsed > :not(.ipc-head) { display: none; }\n#ipc-panel label { display: block; cursor: pointer; }\n#ipc-panel input { margin-right: 6px; }\n#ipc-panel .ipc-plan { margin-top: 4px; }\n#ipc-panel select { margin-left: 4px; font: inherit; }\n#ipc-panel .ipc-refresh { display: block; margin: 6px 0 2px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid #ccc; border-radius: 6px; background: #f7f7f7; color: #333; }\n#ipc-panel .ipc-detected { font-size: 11px; color: #666; }\n\n/* Mercado Libre fija la altura de cada casilla de la grilla (height: 100%).\n   Con la etiqueta, la tarjeta queda más alta y se montaba sobre la fila o el\n   bloque de abajo. Se deja crecer la casilla para que la fila se ajuste. */\n.ui-search-layout__item.ipc-card {\n  height: auto !important;\n  max-height: none !important;\n}\n";
+  const css = ".ipc-badge {\n  font: 600 12px/1.35 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  margin: 6px 8px 8px;\n  padding: 5px 8px;\n  border-radius: 6px;\n  background: #eef2f5;\n  color: #333;\n}\n.ipc-badge[data-status=\"ok\"] { background: #e3f6e8; color: #0b6b2b; }\n.ipc-badge[data-status=\"no\"] { background: #fde8e8; color: #9b1c1c; }\n.ipc-badge[data-status=\"unknown\"] { background: #f1f1f1; color: #666; }\n\n.ipc-no { opacity: 0.45; }\n/* Dirección elegida fuera de la isla: se informa, pero no se atenúa */\n.ipc-away .ipc-no { opacity: 1; }\n.ipc-hidden { display: none !important; }\n\n.ipc-pdp {\n  font: 600 14px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;\n  padding: 8px 12px;\n  margin: 0 0 12px;\n  border-radius: 8px;\n  background: #eef2f5;\n}\n.ipc-pdp[data-status=\"ok\"] { background: #e3f6e8; color: #0b6b2b; }\n.ipc-pdp[data-status=\"no\"] { background: #fde8e8; color: #9b1c1c; }\n\n#ipc-panel {\n  position: fixed;\n  right: 16px;\n  bottom: 16px;\n  /* Por debajo de las ventanas de Mercado Libre (p. ej. \"Abre la app\"), que deben\n     poder cerrarse; por encima del contenido normal de la página. */\n  z-index: 900;\n  background: #fff;\n  color: #222;\n  border: 1px solid #ddd;\n  border-radius: 10px;\n  box-shadow: 0 6px 24px rgba(0,0,0,.18);\n  padding: 10px 14px;\n  font: 13px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;\n  min-width: 210px;\n}\n#ipc-panel .ipc-head {\n  all: unset;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  cursor: pointer;\n  margin-bottom: 6px;\n}\n#ipc-panel .ipc-title { font-weight: 700; }\n#ipc-panel .ipc-stats { color: #444; white-space: nowrap; }\n#ipc-panel .ipc-chevron { margin-left: auto; color: #888; }\n#ipc-panel.ipc-collapsed { padding: 6px 12px; min-width: 0; }\n#ipc-panel.ipc-collapsed .ipc-head { margin-bottom: 0; }\n#ipc-panel.ipc-collapsed .ipc-name { display: none; }\n#ipc-panel.ipc-collapsed > :not(.ipc-head) { display: none; }\n#ipc-panel label { display: block; cursor: pointer; }\n#ipc-panel input { margin-right: 6px; }\n#ipc-panel .ipc-plan { margin-top: 4px; }\n#ipc-panel select { margin-left: 4px; font: inherit; }\n#ipc-panel .ipc-refresh { display: block; margin: 6px 0 2px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid #ccc; border-radius: 6px; background: #f7f7f7; color: #333; }\n#ipc-panel .ipc-detected { font-size: 11px; color: #666; }\n#ipc-panel .ipc-away-note { font-size: 11px; color: #8a5a00; margin-top: 4px; max-width: 260px; }\n\n/* Mercado Libre fija la altura de cada casilla de la grilla (height: 100%).\n   Con la etiqueta, la tarjeta queda más alta y se montaba sobre la fila o el\n   bloque de abajo. Se deja crecer la casilla para que la fila se ajuste. */\n.ui-search-layout__item.ipc-card {\n  height: auto !important;\n  max-height: none !important;\n}\n";
   const addStyle = () => {
     const s = document.createElement("style");
     s.textContent = css;
@@ -342,6 +342,7 @@
         ctxPromise = realQuote(id).then((q) => {
           if (q) firstQuote.set(id, q);
           pageCtx = (q && q.ctx) || null;
+          setAway(!!(q && q.away));
           return { exact: !!(q && !q.away), ctx: pageCtx };
         });
       }
@@ -362,6 +363,7 @@
       ctxPromise = null;
       pageCtx = null;
       calcOff = false;
+      setAway(false);
       counts.pending = 0;
       document.querySelectorAll(".ipc-card").forEach((c) => {
         c.classList.remove("ipc-card", "ipc-pending", "ipc-ok", "ipc-no", "ipc-unknown", "ipc-hidden");
@@ -371,6 +373,16 @@
       });
       pdp.id = null;
       scan();
+    }
+
+    // Dirección elegida en Mercado Libre fuera de la isla (p. ej. comprando para alguien en
+    // el continente): las etiquetas siguen diciendo si llega a Isla de Pascua, pero no se
+    // atenúan los productos, porque para esa compra sí pueden servir.
+    let away = false;
+    function setAway(v) {
+      away = v;
+      document.documentElement.classList.toggle("ipc-away", v);
+      showDetected();
     }
 
     // ---------- consulta ----------
@@ -853,6 +865,13 @@
         : meliInfo && meliInfo.member === false ? "Detectado: sin meli+"
         : "meli+ no detectado: elige tu plan";
       if (d.textContent !== t) d.textContent = t;
+      let a = panel.querySelector(".ipc-away-note");
+      if (away && !a) {
+        a = document.createElement("div");
+        a.className = "ipc-away-note";
+        a.textContent = "Tu dirección elegida no es de Isla de Pascua: no se atenúan productos.";
+        panel.insertBefore(a, d);
+      } else if (!away && a) a.remove();
     }
 
     // ---------- iPhone: quedarse en Safari ----------
