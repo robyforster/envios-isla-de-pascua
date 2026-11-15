@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Envíos a Isla de Pascua
 // @description  Marca que productos de Mercado Libre Chile llegan a Isla de Pascua y oculta los que no. No oficial.
-// @version      1.1.7
+// @version      1.1.8
 // @namespace    https://github.com/robyforster/envios-isla-de-pascua
 // @homepageURL  https://github.com/robyforster/envios-isla-de-pascua
 // @updateURL    https://raw.githubusercontent.com/robyforster/envios-isla-de-pascua/main/iphone/envios-isla-de-pascua.user.js
@@ -161,11 +161,11 @@
     }
 
     // Claves de caché. Las de la cuenta llevan la huella; sin huella no se guardan
-    // entre visitas (meKey/pdpKey devuelven null) y la revisión de fichas usa "anon".
+    // entre visitas (me/pdp devuelven null): el resultado vale solo en esa página.
     const cacheKeys = {
       pub: (id) => "ipc3:pub:" + id,
       me: (ctx, id) => (ctx ? `ipc3:me:${ctx}:${id}` : null),
-      pdp: (ctx, id) => `pdp:${ctx || "anon"}:${id}`,
+      pdp: (ctx, id) => (ctx ? `pdp:${ctx}:${id}` : null),
     };
 
     const api = { CITY_ID, hash, jsonArrayAfter, parseCalc, classifyApi, cacheKeys };
@@ -314,6 +314,7 @@
     let calcOff = false; // sin sesión o dirección fuera de la isla: no insistir en esta página
     async function realQuote(id) {
       if (calcOff) return null;
+      const myGen = gen;
       let q = null;
       try {
         if (location.hostname === "www.mercadolibre.cl") {
@@ -326,7 +327,7 @@
           if (!q) q = await proxyCalc(id);
         }
       } catch (_) {}
-      if (!q || q.away) calcOff = true;
+      if ((!q || q.away) && myGen === gen) calcOff = true;
       return q;
     }
 
@@ -339,11 +340,16 @@
     const firstQuote = new Map(); // id -> respuesta ya obtenida al averiguar la cuenta
     function calcContext(id) {
       if (!ctxPromise) {
+        const myGen = gen;
         ctxPromise = realQuote(id).then((q) => {
-          if (q) firstQuote.set(id, q);
-          pageCtx = (q && q.ctx) || null;
-          setAway(!!(q && q.away));
-          return { exact: !!(q && !q.away), ctx: pageCtx };
+          const ctx = (q && q.ctx) || null;
+          // Si se presionó "Actualizar" mientras tanto, no tocar el estado de la nueva ronda
+          if (myGen === gen) {
+            if (q) firstQuote.set(id, q);
+            pageCtx = ctx;
+            setAway(!!(q && q.away));
+          }
+          return { exact: !!(q && !q.away), ctx };
         });
       }
       return ctxPromise;
@@ -743,12 +749,19 @@
 
     async function pdpCheck(id) {
       if (pdpMem.has(id)) return pdpMem.get(id);
-      // Depende de la cuenta (dice si es gratis para ella): lleva la huella de la página
+      const myGen = gen;
+      // Depende de la cuenta (dice si es gratis para ella): lleva la huella de la página.
+      // Sin huella (no se identificó la cuenta) no se guarda: vale solo en esta página.
       const key = pdpKey(pageCtx, id);
-      try {
-        const got = (await store?.get(key))?.[key];
-        if (got && got.t > refreshedAt && Date.now() - got.t < CACHE_TTL_MS) { pdpMem.set(id, got.free); return got.free; }
-      } catch (_) {}
+      if (key) {
+        try {
+          const got = (await store?.get(key))?.[key];
+          if (got && got.t > refreshedAt && Date.now() - got.t < CACHE_TTL_MS) {
+            if (myGen === gen) pdpMem.set(id, got.free);
+            return got.free;
+          }
+        } catch (_) {}
+      }
       let free = null;
       try {
         const resp = await ext.runtime.sendMessage({ type: "ipc-pdp-shipping", id });
@@ -757,8 +770,10 @@
       // Safari no envía la sesión en la consulta en segundo plano: se abre la ficha
       // en un marco invisible del mismo sitio (que sí la lleva) y se lee desde ahí.
       if (free === null) free = await framedProbe(id);
+      // Si se presionó "Actualizar" mientras tanto, este resultado ya no corresponde
+      if (myGen !== gen) return free;
       pdpMem.set(id, free);
-      if (free !== null) { try { store?.set({ [key]: { t: Date.now(), free } }); } catch (_) {} }
+      if (key && free !== null) { try { store?.set({ [key]: { t: Date.now(), free } }); } catch (_) {} }
       return free;
     }
 
@@ -766,9 +781,10 @@
       while (pdpRunning < PDP_PARALLEL && pdpQueue.length) {
         const card = pdpQueue.shift();
         if (!card.isConnected) continue;
+        const myGen = card._ipcGen;
         pdpRunning++;
         pdpCheck(card.dataset.ipcId)
-          .then((free) => { card._ipcPdp = free; paintCard(card); })
+          .then((free) => { if (card._ipcGen === myGen && myGen === gen) { card._ipcPdp = free; paintCard(card); } })
           .finally(() => { pdpRunning--; pumpPdp(); });
       }
     }

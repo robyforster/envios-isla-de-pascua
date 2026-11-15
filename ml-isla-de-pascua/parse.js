@@ -105,11 +105,11 @@
   }
 
   // Claves de caché. Las de la cuenta llevan la huella; sin huella no se guardan
-  // entre visitas (meKey/pdpKey devuelven null) y la revisión de fichas usa "anon".
+  // entre visitas (me/pdp devuelven null): el resultado vale solo en esa página.
   const cacheKeys = {
     pub: (id) => "ipc3:pub:" + id,
     me: (ctx, id) => (ctx ? `ipc3:me:${ctx}:${id}` : null),
-    pdp: (ctx, id) => `pdp:${ctx || "anon"}:${id}`,
+    pdp: (ctx, id) => (ctx ? `pdp:${ctx}:${id}` : null),
   };
 
   const api = { CITY_ID, hash, jsonArrayAfter, parseCalc, classifyApi, cacheKeys };

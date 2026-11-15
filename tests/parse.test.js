@@ -128,10 +128,11 @@ test("claves de caché: la de la cuenta lleva la huella; sin huella no se guarda
   assert.ok(cacheKeys.me("aaa", "MLC1").startsWith("ipc3:me:"));
 });
 
-test("claves de la revisión de fichas: separadas por cuenta, 'anon' sin sesión", () => {
+test("claves de la revisión de fichas: separadas por cuenta; sin huella no se guardan", () => {
   assert.notEqual(cacheKeys.pdp("aaa", "MLC1"), cacheKeys.pdp("bbb", "MLC1"));
-  assert.equal(cacheKeys.pdp(null, "MLC1"), "pdp:anon:MLC1");
-  assert.notEqual(cacheKeys.pdp("aaa", "MLC1"), cacheKeys.pdp(null, "MLC1"));
+  assert.ok(cacheKeys.pdp("aaa", "MLC1").startsWith("pdp:"));
+  assert.equal(cacheKeys.pdp(null, "MLC1"), null);
+  assert.equal(cacheKeys.pdp("", "MLC1"), null);
 });
 
 // ---------- extracción de JSON ----------
