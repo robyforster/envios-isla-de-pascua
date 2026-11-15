@@ -142,6 +142,7 @@ Como la app no está firmada por Apple, Safari desactiva "Permitir extensiones s
 ### Publicar una versión nueva
 
 1. Cambia el código en `ml-isla-de-pascua/` y sube `version` en `manifest.json`. Corre las pruebas: `node --test tests/`.
+   Luego prueba en condiciones reales con [`PRUEBAS-FUNCIONALES.md`](PRUEBAS-FUNCIONALES.md) antes de juntar con `main`.
 2. Genera el userscript:
    ```bash
    python3 build-userscript.py
