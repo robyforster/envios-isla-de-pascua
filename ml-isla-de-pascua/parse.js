@@ -45,13 +45,15 @@
   //   { unknown: true, ctx }       → formato que no se reconoce (usar la API para este producto)
   //   { status: "ok"|"no", exact: true, ctx, … } → cotización real para la cuenta
   // `ctx` identifica cuenta + dirección (sin guardarlas): si cambia, la caché no sirve.
+  // Sin "user_id" no se puede saber de qué cuenta es: ctx = null y el resultado se usa
+  // solo en esa página, sin guardarlo (dos cuentas no deben compartir precios).
   function parseCalc(html) {
     if (!html || typeof html !== "string") return null;
     const dest = (html.match(/"destinationValue":"([^"]*)"/) || [])[1];
     if (!dest) return null;
     const user = (html.match(/"user_id":(\d+)/) || [])[1] || "";
     const addr = (html.match(/"buyer_address":\{"text":"([^"]*)"/) || [])[1] || "";
-    const ctx = hash(user + "|" + dest + "|" + addr);
+    const ctx = user ? hash(user + "|" + dest + "|" + addr) : null;
     if (!dest.endsWith(CITY_ID)) return { away: true, ctx };
     const list = jsonArrayAfter(html, '"shipping_promises":');
     const opts = (Array.isArray(list) ? list : []).filter(
@@ -102,7 +104,15 @@
     return { status: "unknown", reason: `Sin dato (${status})` };
   }
 
-  const api = { CITY_ID, hash, jsonArrayAfter, parseCalc, classifyApi };
+  // Claves de caché. Las de la cuenta llevan la huella; sin huella no se guardan
+  // entre visitas (meKey/pdpKey devuelven null) y la revisión de fichas usa "anon".
+  const cacheKeys = {
+    pub: (id) => "ipc3:pub:" + id,
+    me: (ctx, id) => (ctx ? `ipc3:me:${ctx}:${id}` : null),
+    pdp: (ctx, id) => `pdp:${ctx || "anon"}:${id}`,
+  };
+
+  const api = { CITY_ID, hash, jsonArrayAfter, parseCalc, classifyApi, cacheKeys };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.IPC_PARSE = api;
 })();

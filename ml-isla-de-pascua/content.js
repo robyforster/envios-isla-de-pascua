@@ -7,7 +7,7 @@
   "use strict";
 
   // Lectura de respuestas de Mercado Libre: parse.js (se carga antes que este archivo)
-  const { CITY_ID, parseCalc, classifyApi } = globalThis.IPC_PARSE;
+  const { CITY_ID, parseCalc, classifyApi, cacheKeys } = globalThis.IPC_PARSE;
   const API = (id) =>
     `https://api.mercadolibre.com/items/${id}/shipping_options?city_to=${CITY_ID}`;
   const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
@@ -87,8 +87,7 @@
   // de la dirección (parse.js): con otra cuenta u otra dirección, esos resultados no se usan.
   // El botón "Actualizar" del panel ignora todo lo guardado antes de presionarlo.
   const ME_TTL_MS = 2 * 60 * 60 * 1000;
-  const pubKey = (id) => "ipc3:pub:" + id;
-  const meKey = (ctx, id) => `ipc3:me:${ctx}:${id}`;
+  const { pub: pubKey, me: meKey, pdp: pdpKey } = cacheKeys;
   let refreshedAt = 0;
   async function cacheGet(key, ttl) {
     if (memCache.has(key)) return memCache.get(key);
@@ -158,13 +157,17 @@
 
   // Cuenta y dirección de esta página: se averiguan con la primera consulta a la
   // calculadora, y esa misma respuesta se usa para ese producto.
-  let ctxPromise = null; // Promise<string|null>
+  // Resuelve a { exact, ctx }: exact = hay sesión con dirección en la isla; ctx = huella
+  // de cuenta + dirección (null si no se pudo identificar la cuenta).
+  let ctxPromise = null;
+  let pageCtx = null; // huella conocida en esta página (también la usa la revisión de fichas)
   const firstQuote = new Map(); // id -> respuesta ya obtenida al averiguar la cuenta
   function calcContext(id) {
     if (!ctxPromise) {
       ctxPromise = realQuote(id).then((q) => {
         if (q) firstQuote.set(id, q);
-        return q && !q.away ? q.ctx : null;
+        pageCtx = (q && q.ctx) || null;
+        return { exact: !!(q && !q.away), ctx: pageCtx };
       });
     }
     return ctxPromise;
@@ -182,6 +185,7 @@
     queue.length = 0;
     pdpQueue.length = 0;
     ctxPromise = null;
+    pageCtx = null;
     calcOff = false;
     counts.pending = 0;
     document.querySelectorAll(".ipc-card").forEach((c) => {
@@ -203,15 +207,19 @@
     return inflight.get(id);
   }
   async function checkNow(id) {
-    const ctx = calcOff ? null : await calcContext(id);
-    if (ctx) {
-      const hit = await cacheGet(meKey(ctx, id), ME_TTL_MS);
+    const c = calcOff ? null : await calcContext(id);
+    if (c && c.exact) {
+      // Sin huella (no se identificó la cuenta) solo vale lo consultado en esta página
+      const key = meKey(c.ctx, id) || "mem:" + id;
+      const hit = c.ctx ? await cacheGet(key, ME_TTL_MS) : memCache.get(key);
       if (hit) return hit;
       let q = firstQuote.get(id);
       firstQuote.delete(id);
       if (!q) q = await realQuote(id);
       if (q && (q.status === "ok" || q.status === "no")) {
-        cacheSet(meKey(q.ctx, id), q);
+        const saveKey = meKey(q.ctx, id);
+        if (saveKey) cacheSet(saveKey, q);
+        else memCache.set("mem:" + id, q);
         return q;
       }
     }
@@ -548,7 +556,8 @@
 
   async function pdpCheck(id) {
     if (pdpMem.has(id)) return pdpMem.get(id);
-    const key = "pdp:" + id;
+    // Depende de la cuenta (dice si es gratis para ella): lleva la huella de la página
+    const key = pdpKey(pageCtx, id);
     try {
       const got = (await store?.get(key))?.[key];
       if (got && got.t > refreshedAt && Date.now() - got.t < CACHE_TTL_MS) { pdpMem.set(id, got.free); return got.free; }

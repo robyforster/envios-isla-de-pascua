@@ -1,0 +1,28 @@
+# Corre las pruebas en cada push y pull request, y revisa que el userscript del
+# iPhone esté generado desde el código actual (si no, falla: hay que correr
+# python3 build-userscript.py y hacer commit).
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Pruebas de parse.js
+        run: node --test tests/
+      - name: Revisar sintaxis
+        run: |
+          node --check ml-isla-de-pascua/parse.js
+          node --check ml-isla-de-pascua/content.js
+          node --check ml-isla-de-pascua/background.js
+      - name: Userscript al día
+        run: |
+          python3 build-userscript.py
+          git diff --exit-code iphone/envios-isla-de-pascua.user.js

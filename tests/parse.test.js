@@ -4,13 +4,13 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { CITY_ID, parseCalc, classifyApi, jsonArrayAfter } = require("../ml-isla-de-pascua/parse.js");
+const { CITY_ID, parseCalc, classifyApi, jsonArrayAfter, cacheKeys } = require("../ml-isla-de-pascua/parse.js");
 
 const ISLAND = "CL-VS_" + CITY_ID;
 const SANTIAGO = "CL-RM_TUxDQ0xBUzc5OTM"; // otra ciudad, solo de ejemplo
 
 function calcHtml({ dest = ISLAND, user = "1000001", addr = "Calle Ejemplo 123", promises, text = "" } = {}) {
-  const parts = [`<html><body><script>melidata("add","user",{"user_id":${user}});</script>`];
+  const parts = [`<html><body><script>melidata("add","user",{${user ? `"user_id":${user}` : ""}});</script>`];
   parts.push(`<div>Opciones de envío ${text}</div>`);
   parts.push(`<script>window.__STATE__={"buyer_address":{"text":"${addr}","color":"BLACK"},`);
   if (promises !== undefined) parts.push(`"event_data":{"item_id":"MLC1","shipping_promises":${JSON.stringify(promises)}},`);
@@ -110,6 +110,28 @@ test("la huella cambia con otra cuenta o con otra dirección, y no guarda los da
 test("también hay huella cuando la dirección está fuera de la isla o el formato es raro", () => {
   assert.ok(parseCalc(calcHtml({ dest: SANTIAGO })).ctx);
   assert.ok(parseCalc(calcHtml({})).ctx);
+});
+
+test("sin user_id: precio exacto igual, pero sin huella (no se guarda entre visitas)", () => {
+  const a = parseCalc(calcHtml({ user: "", addr: "Calle A 1", promises: [promise("address", 5000)] }));
+  const b = parseCalc(calcHtml({ user: "", addr: "Calle A 1", promises: [promise("address", 5000)] }));
+  assert.equal(a.status, "ok");
+  assert.equal(a.exact, true);
+  assert.equal(a.ctx, null);
+  assert.equal(b.ctx, null, "dos cuentas sin user_id no comparten huella");
+});
+
+test("claves de caché: la de la cuenta lleva la huella; sin huella no se guarda", () => {
+  assert.equal(cacheKeys.pub("MLC1"), "ipc3:pub:MLC1");
+  assert.equal(cacheKeys.me(null, "MLC1"), null);
+  assert.notEqual(cacheKeys.me("aaa", "MLC1"), cacheKeys.me("bbb", "MLC1"));
+  assert.ok(cacheKeys.me("aaa", "MLC1").startsWith("ipc3:me:"));
+});
+
+test("claves de la revisión de fichas: separadas por cuenta, 'anon' sin sesión", () => {
+  assert.notEqual(cacheKeys.pdp("aaa", "MLC1"), cacheKeys.pdp("bbb", "MLC1"));
+  assert.equal(cacheKeys.pdp(null, "MLC1"), "pdp:anon:MLC1");
+  assert.notEqual(cacheKeys.pdp("aaa", "MLC1"), cacheKeys.pdp(null, "MLC1"));
 });
 
 // ---------- extracción de JSON ----------
