@@ -53,7 +53,7 @@ Funciona en **Microsoft Edge**, **Chrome**, **Safari en Mac** y **Safari en iPho
    - **Productos bajo $9.990:** descuento en el envío. Ejemplo comprobado: $9.090 queda en $6.090. La etiqueta lo marca con "≈".
 3. En los **casos dudosos**, revisa la **ficha del producto** con tu sesión para ver si Mercado Libre dice "Retira gratis" o "Llega gratis" para tu dirección. Si lo dice, muestra **"envío gratis con tu cuenta"**. Esto existe porque el "Envío gratis" de las tarjetas es genérico y a veces no aplica a la isla.
 
-Los resultados se guardan unas horas para no repetir consultas.
+Los resultados se guardan unas horas para no repetir consultas: los de tu cuenta, 2 horas y por separado para cada cuenta y dirección; los de la cotización pública, 6 horas. Si inicias sesión o cambias de dirección, toca **↻ Actualizar envíos** en el panel.
 
 ### Privacidad
 
@@ -111,11 +111,12 @@ Como la app no está firmada por Apple, Safari desactiva "Permitir extensiones s
 
 | Versión | Novedades | Edge | iPhone (GitHub) |
 |---|---|---|---|
-| **1.1.5** | Con sesión iniciada, el costo y la fecha salen de la calculadora de envíos de Mercado Libre para tu dirección: es el valor exacto, también en productos grandes. | En revisión (enviada el 11/11/2026) | ✅ Publicada |
+| **1.1.6** | La extensión ya no revisa la página sin parar (ahorra batería). Los precios guardados se separan por cuenta y dirección, y el panel tiene un botón **↻ Actualizar envíos**. Si no detecta meli+, lo dice en vez de suponer "sin meli+". | En preparación | En preparación |
+| **1.1.5** | Con sesión iniciada, el costo y la fecha salen de la calculadora de envíos de Mercado Libre para tu dirección: es el valor exacto, también en productos grandes. | ✅ Publicada | ✅ Publicada |
 | **1.1.4** | Panel plegable (plegado por defecto en el teléfono) y por debajo de los avisos de Mercado Libre, para poder cerrarlos. | Incluida en 1.1.5 | ✅ |
 | **1.1.3** | En iPhone, la búsqueda y los enlaces entre partes de Mercado Libre se abren en Safari en vez de la app. | Incluida en 1.1.5 | ✅ |
 | **1.1.2** | Detección de envío por texto (sitio móvil). Detecta tu plan meli+ desde tu página de suscripción. | Incluida en 1.1.5 | ✅ |
-| **1.1.1** | Costo de envío con meli+. Revisa la ficha en los casos dudosos. Las etiquetas ya no se montan sobre otras tarjetas. Ignora los enlaces de categorías. | ✅ Publicada | — |
+| **1.1.1** | Costo de envío con meli+. Revisa la ficha en los casos dudosos. Las etiquetas ya no se montan sobre otras tarjetas. Ignora los enlaces de categorías. | Reemplazada por 1.1.5 | — |
 | **1.1.0** | Primera versión en la tienda de Edge (visibilidad oculta). | Reemplazada por 1.1.1 | — |
 
 ---
@@ -125,16 +126,18 @@ Como la app no está firmada por Apple, Safari desactiva "Permitir extensiones s
 ### Estructura
 
 - `ml-isla-de-pascua/`: la extensión (Manifest V3).
-  - `content.js`: etiquetas, panel, reglas meli+ y revisión de fichas.
+  - `parse.js`: lectura de las respuestas de Mercado Libre (calculadora y API), sin DOM ni red. Tiene pruebas.
+  - `content.js`: etiquetas, panel, caché, reglas meli+ y revisión de fichas.
   - `background.js`: consulta fichas y plan meli+ con la sesión (Chrome y Edge).
   - `content.css`: estilos.
 - `iphone/envios-isla-de-pascua.user.js`: el userscript para iPhone. **Se genera**; no se edita a mano.
 - `build-userscript.py`: genera el userscript desde `ml-isla-de-pascua/`.
+- `tests/`: pruebas de `parse.js` con respuestas de ejemplo (sin datos personales). Se ejecutan con `node --test tests/` (Node 18 o más nuevo).
 - `build-safari.sh`: genera el proyecto de Xcode desde `ml-isla-de-pascua/`, lo compila y abre la app de Safari para Mac. El proyecto (`safari-app/`) no se guarda en el repositorio porque se regenera.
 
 ### Publicar una versión nueva
 
-1. Cambia el código en `ml-isla-de-pascua/` y sube `version` en `manifest.json`.
+1. Cambia el código en `ml-isla-de-pascua/` y sube `version` en `manifest.json`. Corre las pruebas: `node --test tests/`.
 2. Genera el userscript:
    ```bash
    python3 build-userscript.py

@@ -1,0 +1,157 @@
+// Pruebas de ml-isla-de-pascua/parse.js. Ejecutar:  node --test tests/
+// Los HTML imitan la estructura real de la calculadora de envíos de Mercado Libre
+// (nov 2026), sin datos personales: usuario, dirección y montos son de ejemplo.
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { CITY_ID, parseCalc, classifyApi, jsonArrayAfter } = require("../ml-isla-de-pascua/parse.js");
+
+const ISLAND = "CL-VS_" + CITY_ID;
+const SANTIAGO = "CL-RM_TUxDQ0xBUzc5OTM"; // otra ciudad, solo de ejemplo
+
+function calcHtml({ dest = ISLAND, user = "1000001", addr = "Calle Ejemplo 123", promises, text = "" } = {}) {
+  const parts = [`<html><body><script>melidata("add","user",{"user_id":${user}});</script>`];
+  parts.push(`<div>Opciones de envío ${text}</div>`);
+  parts.push(`<script>window.__STATE__={"buyer_address":{"text":"${addr}","color":"BLACK"},`);
+  if (promises !== undefined) parts.push(`"event_data":{"item_id":"MLC1","shipping_promises":${JSON.stringify(promises)}},`);
+  parts.push(`"destinationValue":"${dest}"};</script></body></html>`);
+  return parts.join("");
+}
+const promise = (type, cost, extra = {}) => ({
+  type,
+  cost,
+  list_cost: 0,
+  free_shipping: false,
+  discount_type: "none",
+  estimated_delivery_time: { date: "2026-11-20T03:00:00Z", offset: { date: "2026-11-25T03:00:00Z" } },
+  ...extra,
+});
+
+// ---------- calculadora ----------
+
+test("producto voluminoso: usa el costo real de la cuenta, no el de la API", () => {
+  const q = parseCalc(calcHtml({ promises: [promise("address", 101101)] }));
+  assert.equal(q.status, "ok");
+  assert.equal(q.exact, true);
+  assert.equal(q.cost, 101101);
+  assert.equal(q.type, "address");
+  assert.equal(q.date, "2026-11-20T03:00:00Z");
+  assert.equal(q.dateTo, "2026-11-25T03:00:00Z");
+});
+
+test("envío gratis con la cuenta (free_shipping) queda en $0", () => {
+  const q = parseCalc(calcHtml({ promises: [promise("agency", 0, { free_shipping: true, list_cost: 3250 })] }));
+  assert.equal(q.status, "ok");
+  assert.equal(q.cost, 0);
+  assert.equal(q.type, "agency");
+});
+
+test("meli+ cubre parte: se usa el costo final que cobra Mercado Libre", () => {
+  const q = parseCalc(calcHtml({ promises: [promise("agency", 1090, { discount_type: "ratio" })] }));
+  assert.equal(q.cost, 1090);
+});
+
+test("con varias opciones elige la más barata; a igual precio, a domicilio", () => {
+  let q = parseCalc(calcHtml({ promises: [promise("address", 9000), promise("agency", 5990)] }));
+  assert.equal(q.cost, 5990);
+  assert.equal(q.type, "agency");
+  q = parseCalc(calcHtml({ promises: [promise("agency", 5990), promise("address", 5990)] }));
+  assert.equal(q.type, "address");
+});
+
+test("no envía: lista vacía y el aviso de Mercado Libre", () => {
+  const q = parseCalc(calcHtml({ promises: [], text: "Por el momento no podemos enviar este producto a tu ubicación actual." }));
+  assert.equal(q.status, "no");
+  assert.equal(q.exact, true);
+});
+
+test("lista vacía sin el aviso: no se inventa un 'No envía'", () => {
+  const q = parseCalc(calcHtml({ promises: [] }));
+  assert.equal(q.unknown, true);
+});
+
+test("sin sesión (página para elegir dirección): null, se usa la API", () => {
+  assert.equal(parseCalc('<html><body><div id="addresses-hub"></div></body></html>'), null);
+  assert.equal(parseCalc(""), null);
+  assert.equal(parseCalc(null), null);
+});
+
+test("dirección de la cuenta fuera de la isla: away, se usa la API", () => {
+  const q = parseCalc(calcHtml({ dest: SANTIAGO, promises: [promise("address", 3990)] }));
+  assert.equal(q.away, true);
+  assert.equal(q.status, undefined);
+});
+
+test("formato desconocido (sin shipping_promises): unknown, nunca 'exacto'", () => {
+  const q = parseCalc(calcHtml({}));
+  assert.equal(q.unknown, true);
+  assert.equal(q.exact, undefined);
+});
+
+test("opciones con forma inesperada se ignoran", () => {
+  const q = parseCalc(calcHtml({ promises: [{ type: "address", cost: "gratis" }, { type: "drone", cost: 10 }] }));
+  assert.equal(q.unknown, true);
+});
+
+// ---------- cuenta y dirección (caché) ----------
+
+test("la huella cambia con otra cuenta o con otra dirección, y no guarda los datos", () => {
+  const p = [promise("address", 5000)];
+  const a = parseCalc(calcHtml({ user: "111", addr: "Calle A 1", promises: p })).ctx;
+  const a2 = parseCalc(calcHtml({ user: "111", addr: "Calle A 1", promises: [promise("agency", 0)] })).ctx;
+  const otherUser = parseCalc(calcHtml({ user: "222", addr: "Calle A 1", promises: p })).ctx;
+  const otherAddr = parseCalc(calcHtml({ user: "111", addr: "Calle B 2", promises: p })).ctx;
+  assert.equal(a, a2, "misma cuenta y dirección → misma huella");
+  assert.notEqual(a, otherUser, "otra cuenta → otra huella");
+  assert.notEqual(a, otherAddr, "otra dirección → otra huella");
+  assert.ok(!a.includes("111") && !/calle/i.test(a), "la huella no contiene el usuario ni la dirección");
+});
+
+test("también hay huella cuando la dirección está fuera de la isla o el formato es raro", () => {
+  assert.ok(parseCalc(calcHtml({ dest: SANTIAGO })).ctx);
+  assert.ok(parseCalc(calcHtml({})).ctx);
+});
+
+// ---------- extracción de JSON ----------
+
+test("jsonArrayAfter respeta corchetes y comillas dentro de textos", () => {
+  const html = 'x "k":[{"a":"[no]","b":"comilla \\" ]"},[1,2]] y';
+  assert.deepEqual(jsonArrayAfter(html, '"k":'), [{ a: "[no]", b: 'comilla " ]' }, [1, 2]]);
+  assert.equal(jsonArrayAfter("sin clave", '"k":'), null);
+  assert.equal(jsonArrayAfter('"k":[1,2', '"k":'), null);
+});
+
+// ---------- API pública ----------
+
+test("API 200 con opciones: la más barata", () => {
+  const r = classifyApi(200, {
+    options: [
+      { cost: 9090, shipping_option_type: "agency", estimated_delivery_time: { date: "2026-11-20T00:00:00-03:00" } },
+      { cost: 30000, shipping_option_type: "address" },
+    ],
+  });
+  assert.deepEqual(r, { status: "ok", cost: 9090, type: "agency", date: "2026-11-20T00:00:00-03:00", dateTo: null });
+});
+
+test("API 404 de ruta (NSOPublicAPI): No envía", () => {
+  const r = classifyApi(404, { message: "NSOPublicAPI error", cause: [{ "trace-id": "x" }, { detail: "no available options" }] });
+  assert.equal(r.status, "no");
+});
+
+test("API 404 de producto inexistente: Sin dato, no 'No envía'", () => {
+  const r = classifyApi(404, { message: "NSOPublicAPI error", cause: [{ detail: "item not found" }] });
+  assert.equal(r.status, "unknown");
+});
+
+test("API 403, 500 o cuerpo vacío: Sin dato", () => {
+  assert.equal(classifyApi(403, { message: "forbidden" }).status, "unknown");
+  assert.equal(classifyApi(500, {}).status, "unknown");
+  assert.equal(classifyApi(404, {}).status, "unknown");
+  assert.equal(classifyApi(0, null).status, "unknown");
+});
+
+test("API: sin stock y ruta restringida", () => {
+  assert.equal(classifyApi(400, { cause: ["stock out"] }).reason, "Sin stock");
+  assert.equal(classifyApi(400, { message: "route restricted" }).reason, "No envía a Isla de Pascua");
+  assert.equal(classifyApi(200, { options: [] }).reason, "Sin opciones de envío");
+});

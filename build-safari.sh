@@ -62,13 +62,23 @@ PY
 # 3) Compilar (sin firma: sirve en este Mac con "Permitir extensiones sin firmar")
 echo "▶ Compilando…"
 XCODEPROJ=$(ls -d "$PROJECT_DIR"/*.xcodeproj | head -1)
+APP="$DERIVED/Build/Products/Debug/$APP_NAME.app"
+LOG="$OUT_DIR/build.log"
+# Se borra la app anterior: si la compilación falla, no debe quedar una versión vieja
+# que parezca recién compilada.
+rm -rf "$APP"
+STATUS=0
 xcodebuild -project "$XCODEPROJ" -scheme "$APP_NAME" -configuration Debug \
   -derivedDataPath "$DERIVED" CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" \
-  build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+  build >"$LOG" 2>&1 || STATUS=$?
+grep -E "error:|BUILD (SUCCEEDED|FAILED)" "$LOG" || true
 
-APP="$DERIVED/Build/Products/Debug/$APP_NAME.app"
-if [ ! -d "$APP" ]; then
-  echo "❌ No se pudo compilar. Revisa los errores de arriba."
+if [ "$STATUS" -ne 0 ] || [ ! -d "$APP" ]; then
+  echo "❌ No se pudo compilar (código $STATUS). Detalle completo en: $LOG"
+  exit 1
+fi
+if ! grep -q "\"version\": \"$VERSION\"" "$APP/Contents/PlugIns/$APP_NAME Extension.appex/Contents/Resources/manifest.json" 2>/dev/null; then
+  echo "❌ La app compilada no trae la versión $VERSION de la extensión."
   exit 1
 fi
 

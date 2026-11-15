@@ -59,6 +59,7 @@
 #ipc-panel input { margin-right: 6px; }
 #ipc-panel .ipc-plan { margin-top: 4px; }
 #ipc-panel select { margin-left: 4px; font: inherit; }
+#ipc-panel .ipc-refresh { display: block; margin: 6px 0 2px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid #ccc; border-radius: 6px; background: #f7f7f7; color: #333; }
 #ipc-panel .ipc-detected { font-size: 11px; color: #666; }
 
 /* Mercado Libre fija la altura de cada casilla de la grilla (height: 100%).

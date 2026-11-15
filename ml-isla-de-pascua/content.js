@@ -6,7 +6,8 @@
 (() => {
   "use strict";
 
-  const CITY_ID = "TUxDQ0lTTDQ1NjI3"; // Isla De Pascua, Región de Valparaíso
+  // Lectura de respuestas de Mercado Libre: parse.js (se carga antes que este archivo)
+  const { CITY_ID, parseCalc, classifyApi } = globalThis.IPC_PARSE;
   const API = (id) =>
     `https://api.mercadolibre.com/items/${id}/shipping_options?city_to=${CITY_ID}`;
   const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
@@ -73,33 +74,55 @@
     el.querySelectorAll(".ipc-badge, .ipc-pdp").forEach((b) => { t = t.replace(b.innerText || b.textContent || "", ""); });
     return t;
   }
-  const memCache = new Map(); // id -> result
+  const memCache = new Map(); // clave de caché -> resultado
+  const inflight = new Map(); // id -> Promise: un producto repetido en la página se consulta una vez
   const queue = [];
   let running = 0;
+  let gen = 0; // sube con "Actualizar": los resultados de antes ya no se aplican
   const counts = { ok: 0, no: 0, unknown: 0, pending: 0 };
 
   // ---------- caché ----------
-  // "ipc2:" desde 1.1.5 (antes "ipc:"): los resultados ahora pueden venir de la
-  // calculadora con la cuenta, así que no se reutilizan los de versiones anteriores.
-  const CACHE_PREFIX = "ipc2:";
-  async function cacheGet(id) {
-    if (memCache.has(id)) return memCache.get(id);
+  // Cotización pública: "ipc3:pub:ID", 6 horas (no depende de quién compra).
+  // Cotización con la cuenta: "ipc3:me:CTX:ID", 2 horas. CTX es una huella de la cuenta y
+  // de la dirección (parse.js): con otra cuenta u otra dirección, esos resultados no se usan.
+  // El botón "Actualizar" del panel ignora todo lo guardado antes de presionarlo.
+  const ME_TTL_MS = 2 * 60 * 60 * 1000;
+  const pubKey = (id) => "ipc3:pub:" + id;
+  const meKey = (ctx, id) => `ipc3:me:${ctx}:${id}`;
+  let refreshedAt = 0;
+  async function cacheGet(key, ttl) {
+    if (memCache.has(key)) return memCache.get(key);
     if (!store) return null;
     try {
-      const key = CACHE_PREFIX + id;
-      const got = await store.get(key);
-      const v = got?.[key];
-      if (v && Date.now() - v.t < CACHE_TTL_MS) {
-        memCache.set(id, v.r);
+      const v = (await store.get(key))?.[key];
+      if (v && v.t > refreshedAt && Date.now() - v.t < ttl) {
+        memCache.set(key, v.r);
         return v.r;
       }
     } catch (_) {}
     return null;
   }
-  function cacheSet(id, r) {
-    memCache.set(id, r);
+  function cacheSet(key, r) {
+    memCache.set(key, r);
     if (!store || r.status === "unknown") return;
-    try { store.set({ [CACHE_PREFIX + id]: { t: Date.now(), r } }); } catch (_) {}
+    try { store.set({ [key]: { t: Date.now(), r } }); } catch (_) {}
+  }
+  // Borra lo vencido y lo de versiones anteriores ("ipc:", "ipc2:"), para que no crezca
+  async function purgeCache() {
+    if (!store || typeof store.remove !== "function") return; // userscript: usa sessionStorage
+    try {
+      const all = await store.get(null);
+      if (!all || typeof all !== "object") return;
+      const now = Date.now();
+      const old = [];
+      for (const [k, v] of Object.entries(all)) {
+        if (/^ipc2?:/.test(k)) { old.push(k); continue; }
+        if (!/^(ipc3|pdp):/.test(k)) continue;
+        const ttl = k.startsWith("ipc3:me:") ? ME_TTL_MS : CACHE_TTL_MS;
+        if (!v || typeof v.t !== "number" || now - v.t >= ttl) old.push(k);
+      }
+      if (old.length) await store.remove(old);
+    } catch (_) {}
   }
 
   // ---------- cotización real con la cuenta del usuario ----------
@@ -108,63 +131,13 @@
   // real de productos voluminosos. La API pública solo da un precio genérico: una cocina
   // salía $30.000 en la API y $101.101 en el checkout (nov 2026). Se usa cuando hay
   // sesión y la dirección de la cuenta está en Isla de Pascua; si no, se usa la API.
+  // La lectura del HTML está en parse.js (parseCalc), con pruebas en tests/.
   const CALC_URL = (id) =>
     `https://www.mercadolibre.cl/gz/shipping-calculator?item_id=${id}&new_version=true&modal=true&informative=true&page_context=vpp&location=true&quantity=1`;
 
-  // Extrae el arreglo JSON "shipping_promises":[…] del HTML de la calculadora
-  function jsonArrayAfter(html, key) {
-    const i = html.indexOf(key);
-    if (i < 0) return null;
-    const start = html.indexOf("[", i + key.length);
-    if (start < 0 || start > i + key.length + 2) return null;
-    let depth = 0, inStr = false;
-    for (let k = start; k < html.length; k++) {
-      const c = html[k];
-      if (inStr) {
-        if (c === "\\") k++;
-        else if (c === '"') inStr = false;
-      } else if (c === '"') inStr = true;
-      else if (c === "[") depth++;
-      else if (c === "]" && --depth === 0) {
-        try { return JSON.parse(html.slice(start, k + 1)); } catch (_) { return null; }
-      }
-    }
-    return null;
-  }
-
-  // Resultado de la calculadora:
-  //   null                     → sin sesión: no se sabe la dirección (usar la API)
-  //   { away: true }           → la dirección de la cuenta no está en la isla (usar la API)
-  //   { unknown: true }        → respuesta que no se reconoce (usar la API para este producto)
-  //   { status: "ok"|"no", exact: true, … } → cotización real para la cuenta
-  function parseCalc(html) {
-    if (!html || typeof html !== "string") return null;
-    const dest = (html.match(/"destinationValue":"([^"]*)"/) || [])[1];
-    if (!dest) return null;
-    if (!dest.endsWith(CITY_ID)) return { away: true };
-    const list = jsonArrayAfter(html, '"shipping_promises":');
-    const opts = (Array.isArray(list) ? list : []).filter((p) => p && typeof p.cost === "number");
-    if (opts.length) {
-      // La más barata; a igual precio, a domicilio
-      const best = opts.reduce((a, b) =>
-        b.cost < a.cost || (b.cost === a.cost && b.type === "address" && a.type !== "address") ? b : a);
-      const edt = best.estimated_delivery_time || {};
-      return {
-        status: "ok",
-        exact: true,
-        cost: best.free_shipping ? 0 : best.cost,
-        type: best.type === "agency" ? "agency" : "address",
-        date: edt.date || null,
-        dateTo: (edt.offset && edt.offset.date) || null,
-      };
-    }
-    if (/no podemos enviar este producto/i.test(html)) return { status: "no", exact: true, reason: "No envía a Isla de Pascua" };
-    return { unknown: true };
-  }
-
   // Cómo se consigue el HTML con la sesión: desde la parte en segundo plano (Chrome,
   // Edge), directo si ya estamos en www, o con un marco invisible de www (Safari, iPhone).
-  let calcOff = false; // sin sesión: no insistir en esta página
+  let calcOff = false; // sin sesión o dirección fuera de la isla: no insistir en esta página
   async function realQuote(id) {
     if (calcOff) return null;
     let q = null;
@@ -179,21 +152,77 @@
         if (!q) q = await proxyCalc(id);
       }
     } catch (_) {}
-    // Sin sesión o con una dirección fuera de la isla: no seguir preguntando en esta página
     if (!q || q.away) calcOff = true;
     return q;
   }
 
-  // ---------- consulta ----------
-  async function check(id) {
-    const cached = await cacheGet(id);
-    if (cached) return cached;
-    let r;
-    const q = await realQuote(id);
-    if (q && (q.status === "ok" || q.status === "no")) {
-      cacheSet(id, q);
-      return q;
+  // Cuenta y dirección de esta página: se averiguan con la primera consulta a la
+  // calculadora, y esa misma respuesta se usa para ese producto.
+  let ctxPromise = null; // Promise<string|null>
+  const firstQuote = new Map(); // id -> respuesta ya obtenida al averiguar la cuenta
+  function calcContext(id) {
+    if (!ctxPromise) {
+      ctxPromise = realQuote(id).then((q) => {
+        if (q) firstQuote.set(id, q);
+        return q && !q.away ? q.ctx : null;
+      });
     }
+    return ctxPromise;
+  }
+
+  // Botón "Actualizar envíos": olvida lo guardado y vuelve a consultar esta página
+  // (por ejemplo, después de iniciar sesión o de cambiar la dirección en Mercado Libre)
+  function refreshAll() {
+    refreshedAt = Date.now();
+    gen++;
+    memCache.clear();
+    inflight.clear();
+    firstQuote.clear();
+    pdpMem.clear();
+    queue.length = 0;
+    pdpQueue.length = 0;
+    ctxPromise = null;
+    calcOff = false;
+    counts.pending = 0;
+    document.querySelectorAll(".ipc-card").forEach((c) => {
+      c.classList.remove("ipc-card", "ipc-pending", "ipc-ok", "ipc-no", "ipc-unknown", "ipc-hidden");
+      delete c.dataset.ipcId;
+      c._ipcR = undefined;
+      c._ipcPdp = undefined;
+    });
+    pdp.id = null;
+    scan();
+  }
+
+  // ---------- consulta ----------
+  function check(id) {
+    if (!inflight.has(id)) {
+      const p = checkNow(id).finally(() => { if (inflight.get(id) === p) inflight.delete(id); });
+      inflight.set(id, p);
+    }
+    return inflight.get(id);
+  }
+  async function checkNow(id) {
+    const ctx = calcOff ? null : await calcContext(id);
+    if (ctx) {
+      const hit = await cacheGet(meKey(ctx, id), ME_TTL_MS);
+      if (hit) return hit;
+      let q = firstQuote.get(id);
+      firstQuote.delete(id);
+      if (!q) q = await realQuote(id);
+      if (q && (q.status === "ok" || q.status === "no")) {
+        cacheSet(meKey(q.ctx, id), q);
+        return q;
+      }
+    }
+    const hit = await cacheGet(pubKey(id), CACHE_TTL_MS);
+    if (hit) return hit;
+    const r = await apiQuote(id);
+    cacheSet(pubKey(id), r);
+    return r;
+  }
+
+  async function apiQuote(id) {
     try {
       let res;
       // Reintenta errores temporales (424, 429, 5xx) hasta 2 veces
@@ -203,38 +232,18 @@
         await new Promise((ok) => setTimeout(ok, 800 * (attempt + 1)));
       }
       const body = await res.json().catch(() => ({}));
-      if (res.ok && Array.isArray(body.options) && body.options.length) {
-        const best = body.options.reduce((a, b) => ((b.cost ?? 1e12) < (a.cost ?? 1e12) ? b : a));
-        r = {
-          status: "ok",
-          cost: best.cost,
-          type: best.shipping_option_type, // "address" (a domicilio) | "agency" (retiro en agencia)
-          date: best.estimated_delivery_time?.date || null,
-          dateTo: best.estimated_delivery_time?.offset?.date || null,
-        };
-      } else {
-        const detail = JSON.stringify(body.cause || body.message || "");
-        if (/stock out/i.test(detail)) r = { status: "no", reason: "Sin stock" };
-        else if (/route|restricted/i.test(detail)) r = { status: "no", reason: "No envía a Isla de Pascua" };
-        else if (res.ok) r = { status: "no", reason: "Sin opciones de envío" };
-        else if (res.status === 404 && /NSOPublicAPI/i.test(body.message || "") && !/not found/i.test(detail))
-          // Otros rechazos del cotizador de envíos: tampoco hay forma de que llegue
-          r = { status: "no", reason: "No envía a Isla de Pascua" };
-        else r = { status: "unknown", reason: `Sin dato (${res.status})` };
-      }
+      return classifyApi(res.status, body);
     } catch (e) {
-      r = { status: "unknown", reason: "Error de red" };
+      return { status: "unknown", reason: "Error de red" };
     }
-    cacheSet(id, r);
-    return r;
   }
 
   function pump() {
     while (running < MAX_PARALLEL && queue.length) {
-      const { id, card } = queue.shift();
+      const { id, card, gen } = queue.shift();
       running++;
       check(id)
-        .then((r) => apply(card, r))
+        .then((r) => { if (card._ipcGen === gen) apply(card, r); })
         .finally(() => {
           running--;
           counts.pending--;
@@ -289,7 +298,8 @@
     card.classList.add("ipc-pending");
     addBadge(card, "⏳ Revisando envío a Isla de Pascua…", "pending");
     counts.pending++;
-    queue.push({ id, card });
+    card._ipcGen = gen;
+    queue.push({ id, card, gen });
   }
 
   function scan() {
@@ -541,7 +551,7 @@
     const key = "pdp:" + id;
     try {
       const got = (await store?.get(key))?.[key];
-      if (got && Date.now() - got.t < CACHE_TTL_MS) { pdpMem.set(id, got.free); return got.free; }
+      if (got && got.t > refreshedAt && Date.now() - got.t < CACHE_TTL_MS) { pdpMem.set(id, got.free); return got.free; }
     } catch (_) {}
     let free = null;
     try {
@@ -596,7 +606,8 @@
             <option value="esencial">meli+ Esencial</option>
             <option value="total">meli+ Total</option>
           </select>
-        </label>`;
+        </label>
+        <button type="button" class="ipc-refresh" title="Volver a consultar los envíos de esta página">↻ Actualizar envíos</button>`;
       document.body.appendChild(panel);
       // Plegado: en pantallas angostas (iPhone) por defecto, para no tapar la página
       // ni los avisos de Mercado Libre. Se recuerda lo que elija el usuario.
@@ -606,6 +617,7 @@
         panel.querySelector(".ipc-chevron").textContent = c ? "▸" : "▾";
       };
       setCollapsed(collapsed === null ? window.innerWidth < 700 : collapsed);
+      panel.querySelector(".ipc-refresh").addEventListener("click", refreshAll);
       panel.querySelector(".ipc-head").addEventListener("click", () => {
         collapsed = !panel.classList.contains("ipc-collapsed");
         setCollapsed(collapsed);
@@ -636,8 +648,10 @@
     // Contar lo que hay en pantalla (si ML redibuja tarjetas, no se cuentan dos veces)
     const n = (s) => document.querySelectorAll(".ipc-card.ipc-" + s).length;
     const pending = n("pending");
-    panel.querySelector(".ipc-stats").textContent =
-      `✅ ${n("ok")}  ❌ ${n("no")}  ⚪ ${n("unknown")}` + (pending > 0 ? `  ⏳ ${pending}` : "");
+    // Solo si cambian: escribir en la página dispara el observador (y otra revisión)
+    const stats = `✅ ${n("ok")}  ❌ ${n("no")}  ⚪ ${n("unknown")}` + (pending > 0 ? `  ⏳ ${pending}` : "");
+    const el = panel.querySelector(".ipc-stats");
+    if (el.textContent !== stats) el.textContent = stats;
   }
 
   function showDetected() {
@@ -651,7 +665,9 @@
     const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
     const t = plan !== "auto" ? ""
       : meliInfo && meliInfo.member && meliInfo.plan ? `Detectado: meli+ ${cap(meliInfo.plan)}`
-      : detectMeliPlus() ? "Detectado: socio meli+" : "Detectado: sin meli+";
+      : detectMeliPlus() ? "Detectado: socio meli+"
+      : meliInfo && meliInfo.member === false ? "Detectado: sin meli+"
+      : "meli+ no detectado: elige tu plan";
     if (d.textContent !== t) d.textContent = t;
   }
 
@@ -724,8 +740,17 @@
     } catch (_) {}
     scan();
     refreshMeli();
+    purgeCache();
     let t;
-    new MutationObserver(() => {
+    // Solo los cambios de Mercado Libre: los de nuestras etiquetas y panel no cuentan
+    // (si contaran, cada revisión programaría otra, sin fin)
+    const OURS = "#ipc-panel, .ipc-badge, .ipc-pdp";
+    const ours = (n) => {
+      const el = n && (n.nodeType === 1 ? n : n.parentElement);
+      return !!(el && el.closest && el.closest(OURS));
+    };
+    new MutationObserver((records) => {
+      if (records.every((m) => ours(m.target) || [...m.addedNodes, ...m.removedNodes].every(ours))) return;
       clearTimeout(t);
       t = setTimeout(scan, 400);
     }).observe(document.body, { childList: true, subtree: true });
@@ -787,6 +812,7 @@
       const onMsg = (ev) => {
         if (!/(^|\.)mercadolibre\.cl$/.test(new URL(ev.origin).hostname)) return;
         const d = ev.data;
+        if (ev.source !== f.contentWindow) return;
         if (d && d.ipcProbe === true && d.id === id) finish(typeof d.free === "boolean" ? d.free : null);
       };
       const timer = setTimeout(() => finish(null), PROBE_TIMEOUT_MS);
@@ -821,6 +847,7 @@
       const onMsg = (ev) => {
         if (!/(^|\.)mercadolibre\.cl$/.test(new URL(ev.origin).hostname)) return;
         const d = ev.data;
+        if (ev.source !== f.contentWindow) return;
         if (d && d.ipcMeli === true) finish(d.info && typeof d.info.member === "boolean" ? d.info : null);
       };
       const timer = setTimeout(() => finish(null), PROBE_TIMEOUT_MS);
@@ -877,7 +904,7 @@
   }
   async function proxyCalc(id) {
     const win = await calcFrameReady();
-    if (!win) return null;
+    if (!win) { calcFrame = null; return null; }
     return new Promise((resolve) => {
       calcWaiting.set(id, resolve);
       win.postMessage({ ipcCalcReq: true, id }, "https://www.mercadolibre.cl");

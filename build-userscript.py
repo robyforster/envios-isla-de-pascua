@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Genera la versión para iPhone (app "Userscripts" en Safari) desde el código
-de la extensión: ml-isla-de-pascua/{manifest.json, content.js, content.css}
+de la extensión: ml-isla-de-pascua/{manifest.json, parse.js, content.js, content.css}
 -> iphone/envios-isla-de-pascua.user.js
 
 Uso:  python3 build-userscript.py
@@ -13,7 +13,8 @@ EXT = ROOT / "ml-isla-de-pascua"
 OUT = ROOT / "iphone" / "envios-isla-de-pascua.user.js"
 
 manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
-content_js = (EXT / "content.js").read_text(encoding="utf-8")
+# parse.js va antes que content.js, igual que en el manifiesto
+content_js = "\n".join((EXT / f).read_text(encoding="utf-8") for f in manifest["content_scripts"][0]["js"])
 content_css = (EXT / "content.css").read_text(encoding="utf-8")
 
 header = f"""// ==UserScript==
@@ -50,7 +51,7 @@ shim = r"""
   addStyle();
 
   const gm = typeof GM !== "undefined" && GM && GM.getValue ? GM : null;
-  const isCacheKey = (k) => /^(ipc2?|pdp):/.test(k);
+  const isCacheKey = (k) => /^(ipc\d*|pdp):/.test(k);
   const parse = (v) => { try { return v == null ? undefined : JSON.parse(v); } catch (_) { return undefined; } };
 
   const browser = {
