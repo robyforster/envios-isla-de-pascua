@@ -113,9 +113,9 @@ Como la app no está firmada por Apple, Safari desactiva "Permitir extensiones s
 
 | Versión | Novedades | Edge | iPhone (GitHub) |
 |---|---|---|---|
-| **1.1.8** | Sin poder identificar la cuenta, la revisión de fichas tampoco se guarda entre visitas. Las consultas que estaban en curso al tocar **↻ Actualizar envíos** ya no pisan los resultados nuevos. | En revisión (enviada el 15/11/2026) | ✅ Publicada |
+| **1.1.8** | Sin poder identificar la cuenta, la revisión de fichas tampoco se guarda entre visitas. Las consultas que estaban en curso al tocar **↻ Actualizar envíos** ya no pisan los resultados nuevos. | ✅ Publicada | ✅ Publicada |
 | **1.1.7** | Si Mercado Libre no indica de qué cuenta es la cotización, el precio exacto se usa solo en esa página y no se guarda. La revisión de fichas también se guarda por cuenta. Con una dirección elegida fuera de la isla, ya no atenúa los productos que no llegan (las etiquetas siguen como referencia). Pruebas automáticas en GitHub. | Reemplazada por 1.1.8 | ✅ Publicada |
-| **1.1.6** | La extensión ya no revisa la página sin parar (ahorra batería). Los precios guardados se separan por cuenta y dirección, y el panel tiene un botón **↻ Actualizar envíos**. Si no detecta meli+, lo dice en vez de suponer "sin meli+". | ✅ Publicada | ✅ Publicada |
+| **1.1.6** | La extensión ya no revisa la página sin parar (ahorra batería). Los precios guardados se separan por cuenta y dirección, y el panel tiene un botón **↻ Actualizar envíos**. Si no detecta meli+, lo dice en vez de suponer "sin meli+". | Reemplazada por 1.1.8 | ✅ Publicada |
 | **1.1.5** | Con sesión iniciada, el costo y la fecha salen de la calculadora de envíos de Mercado Libre para tu dirección: es el valor exacto, también en productos grandes. | Reemplazada por 1.1.6 | ✅ Publicada |
 | **1.1.4** | Panel plegable (plegado por defecto en el teléfono) y por debajo de los avisos de Mercado Libre, para poder cerrarlos. | Incluida en 1.1.5 | ✅ |
 | **1.1.3** | En iPhone, la búsqueda y los enlaces entre partes de Mercado Libre se abren en Safari en vez de la app. | Incluida en 1.1.5 | ✅ |
