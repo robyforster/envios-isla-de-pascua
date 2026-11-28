@@ -198,6 +198,7 @@
     //   "mixed"   → hay de los dos
     //   null      → no hay con qué concluir (carro vacío, agotados, pausados…)
     const CART_BLOCKED = new Set(["not_shippable"]);
+    // "active": comprobado el 27/11/2026 con una dirección en Santiago ("available", por si acaso)
     const CART_OK = new Set(["active", "available"]);
     function cartVerdict(items, results) {
       let blocked = 0, works = 0;
