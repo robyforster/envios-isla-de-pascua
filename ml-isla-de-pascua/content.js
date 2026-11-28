@@ -7,7 +7,7 @@
   "use strict";
 
   // Lectura de respuestas de Mercado Libre: parse.js (se carga antes que este archivo)
-  const { CITY_ID, parseCalc, classifyApi, cacheKeys, parseCart, cartVerdict, createRounds } = globalThis.IPC_PARSE;
+  const { CITY_ID, parseCalc, classifyApi, cacheKeys, parseCart, cartVerdict, cartMessage, createRounds } = globalThis.IPC_PARSE;
   const API = (id) =>
     `https://api.mercadolibre.com/items/${id}/shipping_options?city_to=${CITY_ID}`;
   const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
@@ -174,6 +174,7 @@
         if (myGen === rounds.current()) {
           if (q) firstQuote.set(id, q);
           pageCtx = ctx;
+          onIsland = !!(q && !q.away); // antes de setAway, que repinta los avisos
           setAway(!!(q && q.away));
           // Con sesión y dirección en la isla: revisar (una vez al día) si el carro acepta
           // los productos que llegan
@@ -199,6 +200,7 @@
     ctxPromise = null;
     pageCtx = null;
     calcOff = false;
+    onIsland = false;
     setAway(false);
     counts.pending = 0;
     document.querySelectorAll(".ipc-card").forEach((c) => {
@@ -215,6 +217,7 @@
   // el continente): las etiquetas siguen diciendo si llega a Isla de Pascua, pero no se
   // atenúan los productos, porque para esa compra sí pueden servir.
   let away = false;
+  let onIsland = false; // sesión con dirección en la isla, confirmada por la calculadora
   function setAway(v) {
     away = v;
     document.documentElement.classList.toggle("ipc-away", v);
@@ -231,7 +234,6 @@
   // productos hay en el carro. Sin datos (carro vacío, sin sesión) se avisa que podría
   // no aceptarlos.
   const CART_TTL_MS = 24 * 60 * 60 * 1000; // revisar como máximo una vez al día
-  const CART_KEEP_MS = 14 * 24 * 60 * 60 * 1000; // una conclusión vale 14 días
   const CART_MAX_ITEMS = 6; // productos del carro que se consultan para concluir
   let cartInfo = null; // { state: "blocked"|"mixed"|"works", seen, checked, ctx }
   let cartBusy = false;
@@ -283,17 +285,11 @@
     }
   }
 
-  // Aviso del carro para el panel y la ficha ("" si el carro acepta los productos)
+  // Aviso del carro para el panel y la ficha (decisión en parse.js, cartMessage):
+  // solo con la dirección de la isla confirmada por la calculadora
   function cartNote() {
-    if (away) return "";
-    const fresh = cartInfo && cartInfo.state && Date.now() - cartInfo.seen < CART_KEEP_MS && cartInfo.ctx === pageCtx;
-    const when = fresh ? new Date(cartInfo.seen).toLocaleDateString("es-CL", { day: "numeric", month: "short" }) : "";
-    if (fresh && cartInfo.state === "works") return "";
-    if (fresh && cartInfo.state === "blocked")
-      return `🛒 El carro de Mercado Libre no está aceptando envíos a la isla (revisado el ${when}). Compra cada producto con «Comprar ahora».`;
-    if (fresh && cartInfo.state === "mixed")
-      return `🛒 El carro rechazó algunos productos que sí llegan a la isla (revisado el ${when}). Si no te deja, usa «Comprar ahora».`;
-    return "🛒 Ojo: el carro de Mercado Libre podría no aceptar envíos a la isla. Si no te deja comprar, usa «Comprar ahora» en el producto.";
+    const where = onIsland ? "island" : away ? "away" : "unknown";
+    return cartMessage(where, cartInfo, pageCtx, Date.now());
   }
 
   // ---------- consulta ----------

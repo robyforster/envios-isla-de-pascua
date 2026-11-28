@@ -4,7 +4,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { CITY_ID, parseCalc, classifyApi, jsonArrayAfter, cacheKeys, parseCart, cartVerdict, createRounds } = require("../ml-isla-de-pascua/parse.js");
+const { CITY_ID, parseCalc, classifyApi, jsonArrayAfter, cacheKeys, parseCart, cartVerdict, cartMessage, createRounds } = require("../ml-isla-de-pascua/parse.js");
 
 const ISLAND = "CL-VS_" + CITY_ID;
 const SANTIAGO = "CL-RM_TUxDQ0xBUzc5OTM"; // otra ciudad, solo de ejemplo
@@ -241,4 +241,31 @@ test("una respuesta de la ronda anterior que llega tarde no se aplica ni se guar
   assert.deepEqual(shown, ["nueva"]);
   assert.deepEqual(saved, ["nueva"]);
   assert.equal(rounds.current(), 1);
+});
+
+// ---------- aviso del carro ----------
+
+test("aviso del carro: nunca con dirección del continente ni sin saber la dirección", () => {
+  const now = Date.UTC(2026, 10, 27, 15);
+  const blocked = { state: "blocked", seen: now - 3600e3, ctx: "abc" };
+  // Dirección del continente con carro activo (o lo que sea guardado): nada
+  assert.equal(cartMessage("away", blocked, "abc", now), "");
+  assert.equal(cartMessage("away", null, "abc", now), "");
+  // Sin sesión o sin respuesta de la calculadora: nada
+  assert.equal(cartMessage("unknown", blocked, "abc", now), "");
+  assert.equal(cartMessage("unknown", null, null, now), "");
+});
+
+test("aviso del carro con dirección en la isla", () => {
+  const now = Date.UTC(2026, 10, 27, 15);
+  const day = 24 * 3600e3;
+  // Bloqueado reciente: lo dice con la fecha
+  assert.match(cartMessage("island", { state: "blocked", seen: now - day, ctx: "abc" }, "abc", now), /no está aceptando.*Comprar ahora/);
+  assert.match(cartMessage("island", { state: "mixed", seen: now - day, ctx: "abc" }, "abc", now), /algunos productos/);
+  // El carro acepta: nada
+  assert.equal(cartMessage("island", { state: "works", seen: now - day, ctx: "abc" }, "abc", now), "");
+  // Sin datos, de otra cuenta/dirección o de hace más de 14 días: advertencia general
+  assert.match(cartMessage("island", null, "abc", now), /podría no aceptar/);
+  assert.match(cartMessage("island", { state: "works", seen: now - day, ctx: "otra" }, "abc", now), /podría no aceptar/);
+  assert.match(cartMessage("island", { state: "blocked", seen: now - 15 * day, ctx: "abc" }, "abc", now), /podría no aceptar/);
 });

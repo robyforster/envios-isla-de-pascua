@@ -158,6 +158,29 @@
     return null;
   }
 
+  // Aviso del carro para el panel y la ficha ("" = no mostrar nada).
+  //   where: "island" (sesión con dirección en la isla, confirmada por la calculadora),
+  //          "away" (dirección elegida fuera de la isla) o "unknown" (sin sesión, o la
+  //          calculadora no respondió).
+  //   info:  última conclusión guardada { state, seen, ctx } (o null); ctx: huella actual.
+  // Solo se avisa con la dirección de la isla confirmada: con una dirección del
+  // continente el carro sí funciona, y un aviso ahí llevaría a error.
+  const CART_KEEP_MS = 14 * 24 * 60 * 60 * 1000; // una conclusión vale 14 días
+  function cartMessage(where, info, ctx, now) {
+    if (where !== "island") return "";
+    const fresh = !!(info && info.state && info.ctx === ctx && now - info.seen < CART_KEEP_MS);
+    if (fresh && info.state === "works") return "";
+    if (fresh && (info.state === "blocked" || info.state === "mixed")) {
+      const d = new Date(info.seen);
+      const when = `${d.getDate()}/${d.getMonth() + 1}`;
+      return info.state === "blocked"
+        ? `🛒 El carro de Mercado Libre no está aceptando envíos a la isla (revisado el ${when}). Compra cada producto con «Comprar ahora».`
+        : `🛒 El carro rechazó algunos productos que sí llegan a la isla (revisado el ${when}). Si no te deja, usa «Comprar ahora».`;
+    }
+    // Sin datos (carro vacío, nunca revisado, o la revisión es antigua)
+    return "🛒 Ojo: el carro de Mercado Libre podría no aceptar envíos a la isla. Si no te deja comprar, usa «Comprar ahora» en el producto.";
+  }
+
   // ---------- rondas de consulta ----------
   // "Actualizar envíos" empieza una ronda nueva. Lo que se pidió en una ronda anterior y
   // responde tarde no debe tocar la pantalla ni la caché: guard(fn) solo ejecuta fn si
@@ -174,7 +197,7 @@
     };
   }
 
-  const api = { CITY_ID, hash, jsonArrayAfter, parseCalc, classifyApi, cacheKeys, parseCart, cartVerdict, createRounds };
+  const api = { CITY_ID, hash, jsonArrayAfter, parseCalc, classifyApi, cacheKeys, parseCart, cartVerdict, cartMessage, createRounds };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.IPC_PARSE = api;
 })();
