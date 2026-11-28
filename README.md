@@ -116,7 +116,7 @@ Como la app no está firmada por Apple, Safari desactiva "Permitir extensiones s
 
 | Versión | Novedades | Edge | iPhone (GitHub) |
 |---|---|---|---|
-| **1.1.9** | Avisa si el carro de Mercado Libre no está aceptando envíos a la isla (hay que usar «Comprar ahora»). Lo revisa una vez al día leyendo el carro, sin modificarlo, y solo con tu dirección en la isla. Las respuestas que llegan tarde después de **↻ Actualizar envíos** ya no se guardan. | Pendiente de subir | ✅ Publicada |
+| **1.1.9** | Avisa si el carro de Mercado Libre no está aceptando envíos a la isla (hay que usar «Comprar ahora»). Lo revisa una vez al día leyendo el carro, sin modificarlo, y solo con tu dirección en la isla. Las respuestas que llegan tarde después de **↻ Actualizar envíos** ya no se guardan. | En revisión (enviada el 27/11/2026) | ✅ Publicada |
 | **1.1.8** | Sin poder identificar la cuenta, la revisión de fichas tampoco se guarda entre visitas. Las consultas que estaban en curso al tocar **↻ Actualizar envíos** ya no pisan los resultados nuevos. | ✅ Publicada | ✅ Publicada |
 | **1.1.7** | Si Mercado Libre no indica de qué cuenta es la cotización, el precio exacto se usa solo en esa página y no se guarda. La revisión de fichas también se guarda por cuenta. Con una dirección elegida fuera de la isla, ya no atenúa los productos que no llegan (las etiquetas siguen como referencia). Pruebas automáticas en GitHub. | Reemplazada por 1.1.8 | ✅ Publicada |
 | **1.1.6** | La extensión ya no revisa la página sin parar (ahorra batería). Los precios guardados se separan por cuenta y dirección, y el panel tiene un botón **↻ Actualizar envíos**. Si no detecta meli+, lo dice en vez de suponer "sin meli+". | Reemplazada por 1.1.8 | ✅ Publicada |
