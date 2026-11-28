@@ -43,6 +43,8 @@ Si en Mercado Libre eliges una dirección fuera de la isla (por ejemplo, para co
 
 **En la página de cada producto** aparece el mismo aviso arriba del título.
 
+**Aviso del carro** (desde la 1.1.9): en noviembre de 2026, el carro de Mercado Libre rechazaba los productos que llegan a la isla ("No disponible para tu dirección actual"); solo se podían comprar uno por uno con **«Comprar ahora»**. Como eso puede cambiar, la extensión lee tu carro una vez al día (sin modificarlo) y, si sigue rechazándolos, lo avisa en el panel y en la ficha. Si no tiene cómo saberlo (por ejemplo, con el carro vacío), advierte que podría pasar. Solo avisa con tu dirección en la isla; con una del continente no dice nada.
+
 ### Cómo calcula el envío
 
 **Con tu sesión iniciada y tu dirección en Isla de Pascua** (desde la 1.1.5), la extensión pregunta a la **calculadora de envíos de Mercado Libre**, la misma de "Más detalles y formas de entrega" en cada ficha. Así obtiene el costo **exacto para tu cuenta**: con meli+, envíos gratis y la tarifa real de productos grandes. La etiqueta lo dice como **"$X con tu cuenta"** o **"envío gratis con tu cuenta"**. Un ejemplo de por qué hace falta: para una cocina, la cotización pública decía $30.000, pero el checkout cobraba $101.101.
@@ -62,6 +64,7 @@ Los resultados se guardan unas horas para no repetir consultas: los de tu cuenta
 - No recopila, guarda ni envía datos personales, y no tiene analítica.
 - Solo se comunica con **Mercado Libre**: su cotización pública de envíos (`api.mercadolibre.com`) y sus propias páginas (`mercadolibre.cl`), usando tu sesión para ver los mismos precios que verías tú.
 - De la calculadora de envíos solo lee la comuna de destino y las opciones de envío. Tu dirección y tus datos no se guardan ni salen de Mercado Libre.
+- Del carro solo lee si cada producto se puede enviar a tu dirección, y guarda únicamente la conclusión (acepta o no) con la fecha, nunca qué productos tienes.
 
 ---
 
@@ -113,6 +116,7 @@ Como la app no está firmada por Apple, Safari desactiva "Permitir extensiones s
 
 | Versión | Novedades | Edge | iPhone (GitHub) |
 |---|---|---|---|
+| **1.1.9** | Avisa si el carro de Mercado Libre no está aceptando envíos a la isla (hay que usar «Comprar ahora»). Lo revisa una vez al día leyendo el carro, sin modificarlo, y solo con tu dirección en la isla. Las respuestas que llegan tarde después de **↻ Actualizar envíos** ya no se guardan. | Pendiente de subir | ✅ Publicada |
 | **1.1.8** | Sin poder identificar la cuenta, la revisión de fichas tampoco se guarda entre visitas. Las consultas que estaban en curso al tocar **↻ Actualizar envíos** ya no pisan los resultados nuevos. | ✅ Publicada | ✅ Publicada |
 | **1.1.7** | Si Mercado Libre no indica de qué cuenta es la cotización, el precio exacto se usa solo en esa página y no se guarda. La revisión de fichas también se guarda por cuenta. Con una dirección elegida fuera de la isla, ya no atenúa los productos que no llegan (las etiquetas siguen como referencia). Pruebas automáticas en GitHub. | Reemplazada por 1.1.8 | ✅ Publicada |
 | **1.1.6** | La extensión ya no revisa la página sin parar (ahorra batería). Los precios guardados se separan por cuenta y dirección, y el panel tiene un botón **↻ Actualizar envíos**. Si no detecta meli+, lo dice en vez de suponer "sin meli+". | Reemplazada por 1.1.8 | ✅ Publicada |
