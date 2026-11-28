@@ -44,7 +44,19 @@ async function calcHtml(id) {
   return { html: await res.text() };
 }
 
+// Carro de compras: la pestaña lee de ahí solo el estado de envío de cada producto
+// (parseCart) para saber si el carro acepta envíos a la isla. No se modifica el carro.
+async function cartHtml() {
+  const res = await fetch("https://www.mercadolibre.cl/gz/cart/v2", { credentials: "include" });
+  if (!res.ok) return null;
+  return { html: await res.text() };
+}
+
 ext.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg && msg.type === "ipc-cart") {
+    cartHtml().then(sendResponse).catch(() => sendResponse(null));
+    return true;
+  }
   if (msg && msg.type === "ipc-calc" && /^MLC\d{6,}$/.test(msg.id || "")) {
     calcHtml(msg.id).then(sendResponse).catch(() => sendResponse(null));
     return true;

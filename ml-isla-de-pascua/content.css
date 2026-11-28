@@ -24,6 +24,7 @@
 }
 .ipc-pdp[data-status="ok"] { background: #e3f6e8; color: #0b6b2b; }
 .ipc-pdp[data-status="no"] { background: #fde8e8; color: #9b1c1c; }
+.ipc-pdp .ipc-cart-note { font-weight: 500; font-size: 13px; color: #8a5a00; margin-top: 4px; }
 
 #ipc-panel {
   position: fixed;
@@ -64,6 +65,7 @@
 #ipc-panel .ipc-refresh { display: block; margin: 6px 0 2px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid #ccc; border-radius: 6px; background: #f7f7f7; color: #333; }
 #ipc-panel .ipc-detected { font-size: 11px; color: #666; }
 #ipc-panel .ipc-away-note { font-size: 11px; color: #8a5a00; margin-top: 4px; max-width: 260px; }
+#ipc-panel .ipc-cart-note { font-size: 11px; color: #8a5a00; margin-top: 4px; max-width: 260px; }
 
 /* Mercado Libre fija la altura de cada casilla de la grilla (height: 100%).
    Con la etiqueta, la tarjeta queda más alta y se montaba sobre la fila o el

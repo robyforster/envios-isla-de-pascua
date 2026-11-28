@@ -83,6 +83,20 @@ repiten también en esos escenarios.
 
 ---
 
+## 5b. Aviso del carro (desde la 1.1.9)
+
+Con sesión y dirección en Isla de Pascua.
+
+| # | Qué hacer | Qué debe pasar |
+|---|---|---|
+| K1 | Con productos que llegan en el carro (bloqueados en Mercado Libre): buscar algo y abrir el panel | El panel dice **"🛒 El carro de Mercado Libre no está aceptando envíos a la isla (revisado el …)"**. |
+| K2 | Abrir la ficha de un producto que llega | Bajo el aviso verde aparece la misma línea 🛒 con «Comprar ahora». En uno que no llega, no aparece. |
+| K3 | Con el carro vacío (y sin revisión guardada; en Safari: borrar datos del sitio) | Aparece **"🛒 Ojo: el carro de Mercado Libre podría no aceptar envíos a la isla…"**. |
+| K4 | Elegir una dirección fuera de la isla | No aparece ninguna línea 🛒. |
+| K5 | Abrir el carro de Mercado Libre | La extensión no cambia nada del carro (mismos productos y cantidades). |
+
+---
+
 ## 6. Rendimiento
 
 | # | Qué hacer | Qué debe pasar |

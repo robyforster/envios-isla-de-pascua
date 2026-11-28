@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Envíos a Isla de Pascua
 // @description  Marca que productos de Mercado Libre Chile llegan a Isla de Pascua y oculta los que no. No oficial.
-// @version      1.1.8
+// @version      1.1.9
 // @namespace    https://github.com/robyforster/envios-isla-de-pascua
 // @homepageURL  https://github.com/robyforster/envios-isla-de-pascua
 // @updateURL    https://raw.githubusercontent.com/robyforster/envios-isla-de-pascua/main/iphone/envios-isla-de-pascua.user.js
@@ -15,7 +15,7 @@
 
 (() => {
   // Estilos de la extensión
-  const css = ".ipc-badge {\n  font: 600 12px/1.35 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  margin: 6px 8px 8px;\n  padding: 5px 8px;\n  border-radius: 6px;\n  background: #eef2f5;\n  color: #333;\n}\n.ipc-badge[data-status=\"ok\"] { background: #e3f6e8; color: #0b6b2b; }\n.ipc-badge[data-status=\"no\"] { background: #fde8e8; color: #9b1c1c; }\n.ipc-badge[data-status=\"unknown\"] { background: #f1f1f1; color: #666; }\n\n.ipc-no { opacity: 0.45; }\n/* Dirección elegida fuera de la isla: se informa, pero no se atenúa */\n.ipc-away .ipc-no { opacity: 1; }\n.ipc-hidden { display: none !important; }\n\n.ipc-pdp {\n  font: 600 14px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;\n  padding: 8px 12px;\n  margin: 0 0 12px;\n  border-radius: 8px;\n  background: #eef2f5;\n}\n.ipc-pdp[data-status=\"ok\"] { background: #e3f6e8; color: #0b6b2b; }\n.ipc-pdp[data-status=\"no\"] { background: #fde8e8; color: #9b1c1c; }\n\n#ipc-panel {\n  position: fixed;\n  right: 16px;\n  bottom: 16px;\n  /* Por debajo de las ventanas de Mercado Libre (p. ej. \"Abre la app\"), que deben\n     poder cerrarse; por encima del contenido normal de la página. */\n  z-index: 900;\n  background: #fff;\n  color: #222;\n  border: 1px solid #ddd;\n  border-radius: 10px;\n  box-shadow: 0 6px 24px rgba(0,0,0,.18);\n  padding: 10px 14px;\n  font: 13px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;\n  min-width: 210px;\n}\n#ipc-panel .ipc-head {\n  all: unset;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  cursor: pointer;\n  margin-bottom: 6px;\n}\n#ipc-panel .ipc-title { font-weight: 700; }\n#ipc-panel .ipc-stats { color: #444; white-space: nowrap; }\n#ipc-panel .ipc-chevron { margin-left: auto; color: #888; }\n#ipc-panel.ipc-collapsed { padding: 6px 12px; min-width: 0; }\n#ipc-panel.ipc-collapsed .ipc-head { margin-bottom: 0; }\n#ipc-panel.ipc-collapsed .ipc-name { display: none; }\n#ipc-panel.ipc-collapsed > :not(.ipc-head) { display: none; }\n#ipc-panel label { display: block; cursor: pointer; }\n#ipc-panel input { margin-right: 6px; }\n#ipc-panel .ipc-plan { margin-top: 4px; }\n#ipc-panel select { margin-left: 4px; font: inherit; }\n#ipc-panel .ipc-refresh { display: block; margin: 6px 0 2px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid #ccc; border-radius: 6px; background: #f7f7f7; color: #333; }\n#ipc-panel .ipc-detected { font-size: 11px; color: #666; }\n#ipc-panel .ipc-away-note { font-size: 11px; color: #8a5a00; margin-top: 4px; max-width: 260px; }\n\n/* Mercado Libre fija la altura de cada casilla de la grilla (height: 100%).\n   Con la etiqueta, la tarjeta queda más alta y se montaba sobre la fila o el\n   bloque de abajo. Se deja crecer la casilla para que la fila se ajuste. */\n.ui-search-layout__item.ipc-card {\n  height: auto !important;\n  max-height: none !important;\n}\n";
+  const css = ".ipc-badge {\n  font: 600 12px/1.35 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  margin: 6px 8px 8px;\n  padding: 5px 8px;\n  border-radius: 6px;\n  background: #eef2f5;\n  color: #333;\n}\n.ipc-badge[data-status=\"ok\"] { background: #e3f6e8; color: #0b6b2b; }\n.ipc-badge[data-status=\"no\"] { background: #fde8e8; color: #9b1c1c; }\n.ipc-badge[data-status=\"unknown\"] { background: #f1f1f1; color: #666; }\n\n.ipc-no { opacity: 0.45; }\n/* Dirección elegida fuera de la isla: se informa, pero no se atenúa */\n.ipc-away .ipc-no { opacity: 1; }\n.ipc-hidden { display: none !important; }\n\n.ipc-pdp {\n  font: 600 14px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;\n  padding: 8px 12px;\n  margin: 0 0 12px;\n  border-radius: 8px;\n  background: #eef2f5;\n}\n.ipc-pdp[data-status=\"ok\"] { background: #e3f6e8; color: #0b6b2b; }\n.ipc-pdp[data-status=\"no\"] { background: #fde8e8; color: #9b1c1c; }\n.ipc-pdp .ipc-cart-note { font-weight: 500; font-size: 13px; color: #8a5a00; margin-top: 4px; }\n\n#ipc-panel {\n  position: fixed;\n  right: 16px;\n  bottom: 16px;\n  /* Por debajo de las ventanas de Mercado Libre (p. ej. \"Abre la app\"), que deben\n     poder cerrarse; por encima del contenido normal de la página. */\n  z-index: 900;\n  background: #fff;\n  color: #222;\n  border: 1px solid #ddd;\n  border-radius: 10px;\n  box-shadow: 0 6px 24px rgba(0,0,0,.18);\n  padding: 10px 14px;\n  font: 13px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;\n  min-width: 210px;\n}\n#ipc-panel .ipc-head {\n  all: unset;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  cursor: pointer;\n  margin-bottom: 6px;\n}\n#ipc-panel .ipc-title { font-weight: 700; }\n#ipc-panel .ipc-stats { color: #444; white-space: nowrap; }\n#ipc-panel .ipc-chevron { margin-left: auto; color: #888; }\n#ipc-panel.ipc-collapsed { padding: 6px 12px; min-width: 0; }\n#ipc-panel.ipc-collapsed .ipc-head { margin-bottom: 0; }\n#ipc-panel.ipc-collapsed .ipc-name { display: none; }\n#ipc-panel.ipc-collapsed > :not(.ipc-head) { display: none; }\n#ipc-panel label { display: block; cursor: pointer; }\n#ipc-panel input { margin-right: 6px; }\n#ipc-panel .ipc-plan { margin-top: 4px; }\n#ipc-panel select { margin-left: 4px; font: inherit; }\n#ipc-panel .ipc-refresh { display: block; margin: 6px 0 2px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid #ccc; border-radius: 6px; background: #f7f7f7; color: #333; }\n#ipc-panel .ipc-detected { font-size: 11px; color: #666; }\n#ipc-panel .ipc-away-note { font-size: 11px; color: #8a5a00; margin-top: 4px; max-width: 260px; }\n#ipc-panel .ipc-cart-note { font-size: 11px; color: #8a5a00; margin-top: 4px; max-width: 260px; }\n\n/* Mercado Libre fija la altura de cada casilla de la grilla (height: 100%).\n   Con la etiqueta, la tarjeta queda más alta y se montaba sobre la fila o el\n   bloque de abajo. Se deja crecer la casilla para que la fila se ajuste. */\n.ui-search-layout__item.ipc-card {\n  height: auto !important;\n  max-height: none !important;\n}\n";
   const addStyle = () => {
     const s = document.createElement("style");
     s.textContent = css;
@@ -54,7 +54,8 @@
   };
   const chrome = browser;
 
-  // ML → Isla de Pascua: lectura de las respuestas de Mercado Libre.
+  // ML → Isla de Pascua: lectura de las respuestas de Mercado Libre (calculadora, API
+  // pública, carro) y la lógica de rondas de "Actualizar envíos".
   // Funciones puras (sin DOM ni red), para poder probarlas con Node: tests/parse.test.js.
   // En la extensión se cargan antes que content.js y quedan en globalThis.IPC_PARSE.
 
@@ -168,7 +169,67 @@
       pdp: (ctx, id) => (ctx ? `pdp:${ctx}:${id}` : null),
     };
 
-    const api = { CITY_ID, hash, jsonArrayAfter, parseCalc, classifyApi, cacheKeys };
+    // ---------- carro de compras (www.mercadolibre.cl/gz/cart/v2) ----------
+    // El HTML del carro trae, por cada producto, su estado de envío a la dirección de la
+    // cuenta: "item":{"id":"MLC…",…,"item_status":"not_shippable"|"paused"|…}.
+    // En nov 2026, con dirección en la isla, todos los productos que llegaban según la
+    // calculadora salían "not_shippable" (solo se podían comprar con "Comprar ahora").
+    // Resultado: null (sin sesión o formato desconocido) | { items: [{ id, status }] }.
+    // No se guarda nada del carro: solo se usa para sacar la conclusión (cartVerdict).
+    function parseCart(html) {
+      if (!html || typeof html !== "string") return null;
+      const items = [];
+      const seen = new Set();
+      for (const m of html.matchAll(/"item":\{"id":"(MLC\d+)"[^{}]*?"item_status":"([a-z_]+)"/g)) {
+        if (seen.has(m[1])) continue;
+        seen.add(m[1]);
+        items.push({ id: m[1], status: m[2] });
+      }
+      if (items.length) return { items };
+      // Carro vacío: la página lo dice con el total de productos en 0
+      if (/"total_items_count":0\b/.test(html)) return { items: [] };
+      return null;
+    }
+
+    // ¿El carro acepta productos que llegan a la isla? Compara el estado del carro con lo
+    // que sabe la extensión de cada producto (results: id -> resultado de la consulta).
+    //   "blocked" → productos que llegan aparecen como no enviables en el carro
+    //   "works"   → productos que llegan aparecen disponibles en el carro
+    //   "mixed"   → hay de los dos
+    //   null      → no hay con qué concluir (carro vacío, agotados, pausados…)
+    const CART_BLOCKED = new Set(["not_shippable"]);
+    const CART_OK = new Set(["active", "available"]);
+    function cartVerdict(items, results) {
+      let blocked = 0, works = 0;
+      for (const it of items || []) {
+        const r = results && (results instanceof Map ? results.get(it.id) : results[it.id]);
+        if (!r || r.status !== "ok") continue; // solo cuentan los que sí llegan a la isla
+        if (CART_BLOCKED.has(it.status)) blocked++;
+        else if (CART_OK.has(it.status)) works++;
+      }
+      if (blocked && works) return "mixed";
+      if (blocked) return "blocked";
+      if (works) return "works";
+      return null;
+    }
+
+    // ---------- rondas de consulta ----------
+    // "Actualizar envíos" empieza una ronda nueva. Lo que se pidió en una ronda anterior y
+    // responde tarde no debe tocar la pantalla ni la caché: guard(fn) solo ejecuta fn si
+    // la ronda no cambió desde que se creó.
+    function createRounds() {
+      let gen = 0;
+      return {
+        current: () => gen,
+        next: () => ++gen,
+        guard(fn) {
+          const mine = gen;
+          return (...args) => (mine === gen ? fn(...args) : undefined);
+        },
+      };
+    }
+
+    const api = { CITY_ID, hash, jsonArrayAfter, parseCalc, classifyApi, cacheKeys, parseCart, cartVerdict, createRounds };
     if (typeof module !== "undefined" && module.exports) module.exports = api;
     else globalThis.IPC_PARSE = api;
   })();
@@ -182,7 +243,7 @@
     "use strict";
 
     // Lectura de respuestas de Mercado Libre: parse.js (se carga antes que este archivo)
-    const { CITY_ID, parseCalc, classifyApi, cacheKeys } = globalThis.IPC_PARSE;
+    const { CITY_ID, parseCalc, classifyApi, cacheKeys, parseCart, cartVerdict, createRounds } = globalThis.IPC_PARSE;
     const API = (id) =>
       `https://api.mercadolibre.com/items/${id}/shipping_options?city_to=${CITY_ID}`;
     const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
@@ -253,7 +314,9 @@
     const inflight = new Map(); // id -> Promise: un producto repetido en la página se consulta una vez
     const queue = [];
     let running = 0;
-    let gen = 0; // sube con "Actualizar": los resultados de antes ya no se aplican
+    // Rondas: "Actualizar" empieza una nueva y los resultados de antes ya no se aplican
+    // (lógica en parse.js, createRounds, con pruebas)
+    const rounds = createRounds();
     const counts = { ok: 0, no: 0, unknown: 0, pending: 0 };
 
     // ---------- caché ----------
@@ -314,7 +377,7 @@
     let calcOff = false; // sin sesión o dirección fuera de la isla: no insistir en esta página
     async function realQuote(id) {
       if (calcOff) return null;
-      const myGen = gen;
+      const myGen = rounds.current();
       let q = null;
       try {
         if (location.hostname === "www.mercadolibre.cl") {
@@ -327,7 +390,7 @@
           if (!q) q = await proxyCalc(id);
         }
       } catch (_) {}
-      if ((!q || q.away) && myGen === gen) calcOff = true;
+      if ((!q || q.away) && myGen === rounds.current()) calcOff = true;
       return q;
     }
 
@@ -340,14 +403,17 @@
     const firstQuote = new Map(); // id -> respuesta ya obtenida al averiguar la cuenta
     function calcContext(id) {
       if (!ctxPromise) {
-        const myGen = gen;
+        const myGen = rounds.current();
         ctxPromise = realQuote(id).then((q) => {
           const ctx = (q && q.ctx) || null;
           // Si se presionó "Actualizar" mientras tanto, no tocar el estado de la nueva ronda
-          if (myGen === gen) {
+          if (myGen === rounds.current()) {
             if (q) firstQuote.set(id, q);
             pageCtx = ctx;
             setAway(!!(q && q.away));
+            // Con sesión y dirección en la isla: revisar (una vez al día) si el carro acepta
+            // los productos que llegan
+            if (q && !q.away) refreshCart(ctx);
           }
           return { exact: !!(q && !q.away), ctx };
         });
@@ -359,7 +425,7 @@
     // (por ejemplo, después de iniciar sesión o de cambiar la dirección en Mercado Libre)
     function refreshAll() {
       refreshedAt = Date.now();
-      gen++;
+      rounds.next();
       memCache.clear();
       inflight.clear();
       firstQuote.clear();
@@ -389,6 +455,81 @@
       away = v;
       document.documentElement.classList.toggle("ipc-away", v);
       showDetected();
+      paintPdp(); // el aviso del carro depende de la dirección
+    }
+
+    // ---------- ¿el carro acepta envíos a la isla? ----------
+    // En nov 2026 el carro de Mercado Libre rechazaba ("No disponible para tu dirección
+    // actual") todos los productos que llegaban a la isla; solo se podían comprar con
+    // "Comprar ahora". Como eso puede cambiar, una vez al día se lee la página del carro
+    // (sin tocarlo) y se compara el estado de cada producto con lo que sabe la extensión.
+    // Se guarda solo la conclusión, la fecha y la huella de cuenta + dirección; nunca qué
+    // productos hay en el carro. Sin datos (carro vacío, sin sesión) se avisa que podría
+    // no aceptarlos.
+    const CART_TTL_MS = 24 * 60 * 60 * 1000; // revisar como máximo una vez al día
+    const CART_KEEP_MS = 14 * 24 * 60 * 60 * 1000; // una conclusión vale 14 días
+    const CART_MAX_ITEMS = 6; // productos del carro que se consultan para concluir
+    let cartInfo = null; // { state: "blocked"|"mixed"|"works", seen, checked, ctx }
+    let cartBusy = false;
+    const onCartPage = () => location.hostname === "www.mercadolibre.cl" && /^\/gz\/cart\b/.test(location.pathname);
+
+    async function loadCartInfo() {
+      try {
+        const v = (await store?.get("ipcCart"))?.ipcCart;
+        if (v && typeof v.checked === "number") cartInfo = v;
+      } catch (_) {}
+    }
+
+    async function cartHtmlParsed() {
+      if (location.hostname === "www.mercadolibre.cl") {
+        // En el mismo carro se lee la página abierta; en otra parte de www, se descarga
+        if (onCartPage()) return parseCart(document.documentElement.innerHTML);
+        const res = await fetch("/gz/cart/v2", { credentials: "include" });
+        return res.ok ? parseCart(await res.text()) : null;
+      }
+      const resp = await ext.runtime.sendMessage({ type: "ipc-cart" }).catch(() => null);
+      return parseCart(resp && resp.html) || (await proxyCart()); // Safari / iPhone: marco de www
+    }
+
+    async function refreshCart(ctx) {
+      const same = cartInfo && cartInfo.ctx === ctx;
+      if (cartBusy || (same && !onCartPage() && Date.now() - cartInfo.checked < CART_TTL_MS)) return;
+      cartBusy = true;
+      try {
+        const cart = await cartHtmlParsed();
+        if (!cart) return; // sin sesión o formato desconocido: se conserva lo que había
+        const results = new Map();
+        const sample = cart.items
+          .filter((it) => it.status === "not_shippable" || it.status === "active" || it.status === "available")
+          .slice(0, CART_MAX_ITEMS);
+        for (const it of sample) results.set(it.id, await check(it.id));
+        const state = cartVerdict(sample, results);
+        const now = Date.now();
+        const prev = same ? cartInfo : null;
+        cartInfo = state
+          ? { state, seen: now, checked: now, ctx }
+          : { state: prev ? prev.state : null, seen: prev ? prev.seen : 0, checked: now, ctx };
+        // Sin huella de cuenta no se guarda: vale solo en esta página
+        if (ctx) { try { store?.set({ ipcCart: cartInfo }); } catch (_) {} }
+        showDetected();
+        paintPdp();
+      } catch (_) {
+      } finally {
+        cartBusy = false;
+      }
+    }
+
+    // Aviso del carro para el panel y la ficha ("" si el carro acepta los productos)
+    function cartNote() {
+      if (away) return "";
+      const fresh = cartInfo && cartInfo.state && Date.now() - cartInfo.seen < CART_KEEP_MS && cartInfo.ctx === pageCtx;
+      const when = fresh ? new Date(cartInfo.seen).toLocaleDateString("es-CL", { day: "numeric", month: "short" }) : "";
+      if (fresh && cartInfo.state === "works") return "";
+      if (fresh && cartInfo.state === "blocked")
+        return `🛒 El carro de Mercado Libre no está aceptando envíos a la isla (revisado el ${when}). Compra cada producto con «Comprar ahora».`;
+      if (fresh && cartInfo.state === "mixed")
+        return `🛒 El carro rechazó algunos productos que sí llegan a la isla (revisado el ${when}). Si no te deja, usa «Comprar ahora».`;
+      return "🛒 Ojo: el carro de Mercado Libre podría no aceptar envíos a la isla. Si no te deja comprar, usa «Comprar ahora» en el producto.";
     }
 
     // ---------- consulta ----------
@@ -400,6 +541,10 @@
       return inflight.get(id);
     }
     async function checkNow(id) {
+      // Si se presiona "Actualizar" mientras la consulta está en curso, la respuesta se
+      // devuelve igual (quien la pidió decide si la usa), pero no se guarda en la caché:
+      // podría quedar una respuesta vieja con hora nueva.
+      const save = rounds.guard((fn) => fn());
       const c = calcOff ? null : await calcContext(id);
       if (c && c.exact) {
         // Sin huella (no se identificó la cuenta) solo vale lo consultado en esta página
@@ -411,15 +556,14 @@
         if (!q) q = await realQuote(id);
         if (q && (q.status === "ok" || q.status === "no")) {
           const saveKey = meKey(q.ctx, id);
-          if (saveKey) cacheSet(saveKey, q);
-          else memCache.set("mem:" + id, q);
+          save(() => (saveKey ? cacheSet(saveKey, q) : memCache.set("mem:" + id, q)));
           return q;
         }
       }
       const hit = await cacheGet(pubKey(id), CACHE_TTL_MS);
       if (hit) return hit;
       const r = await apiQuote(id);
-      cacheSet(pubKey(id), r);
+      save(() => cacheSet(pubKey(id), r));
       return r;
     }
 
@@ -441,10 +585,10 @@
 
     function pump() {
       while (running < MAX_PARALLEL && queue.length) {
-        const { id, card, gen } = queue.shift();
+        const { id, card, round } = queue.shift();
         running++;
         check(id)
-          .then((r) => { if (card._ipcGen === gen) apply(card, r); })
+          .then((r) => { if (card._ipcGen === round) apply(card, r); })
           .finally(() => {
             running--;
             counts.pending--;
@@ -499,8 +643,8 @@
       card.classList.add("ipc-pending");
       addBadge(card, "⏳ Revisando envío a Isla de Pascua…", "pending");
       counts.pending++;
-      card._ipcGen = gen;
-      queue.push({ id, card, gen });
+      card._ipcGen = rounds.current();
+      queue.push({ id, card, round: card._ipcGen });
     }
 
     function scan() {
@@ -549,11 +693,12 @@
       if (id !== pdp.id) {
         pdp.id = id;
         pdp.result = null;
-        check(id).then((r) => {
-          if (pdp.id !== id) return; // cambió de publicación mientras tanto
+        // Se descarta si cambió de publicación o de ronda ("Actualizar") mientras tanto
+        check(id).then(rounds.guard((r) => {
+          if (pdp.id !== id) return;
           pdp.result = r;
           paintPdp();
-        });
+        }));
       }
 
       if (!pdp.box) {
@@ -601,7 +746,24 @@
         ? labelFor(pdp.result, pdpSaysFree(), pdpPrice(), pdpHasMeliTag())
         : "⏳ Revisando envío a Isla de Pascua…";
       const status = pdp.result ? pdp.result.status : "pending";
-      if (pdp.box.textContent !== text) pdp.box.textContent = text;
+      // Si llega a la isla, debajo va el aviso del carro (si corresponde)
+      const note = status === "ok" ? cartNote() : "";
+      let main = pdp.box.querySelector(".ipc-pdp-main");
+      if (!main) {
+        pdp.box.textContent = "";
+        main = document.createElement("div");
+        main.className = "ipc-pdp-main";
+        pdp.box.appendChild(main);
+      }
+      if (main.textContent !== text) main.textContent = text;
+      let n = pdp.box.querySelector(".ipc-cart-note");
+      if (note && !n) {
+        n = document.createElement("div");
+        n.className = "ipc-cart-note";
+        pdp.box.appendChild(n);
+      }
+      if (n && !note) n.remove();
+      else if (n && n.textContent !== note) n.textContent = note;
       if (pdp.box.dataset.status !== status) pdp.box.dataset.status = status;
     }
 
@@ -749,7 +911,7 @@
 
     async function pdpCheck(id) {
       if (pdpMem.has(id)) return pdpMem.get(id);
-      const myGen = gen;
+      const myGen = rounds.current();
       // Depende de la cuenta (dice si es gratis para ella): lleva la huella de la página.
       // Sin huella (no se identificó la cuenta) no se guarda: vale solo en esta página.
       const key = pdpKey(pageCtx, id);
@@ -757,7 +919,7 @@
         try {
           const got = (await store?.get(key))?.[key];
           if (got && got.t > refreshedAt && Date.now() - got.t < CACHE_TTL_MS) {
-            if (myGen === gen) pdpMem.set(id, got.free);
+            if (myGen === rounds.current()) pdpMem.set(id, got.free);
             return got.free;
           }
         } catch (_) {}
@@ -771,7 +933,7 @@
       // en un marco invisible del mismo sitio (que sí la lleva) y se lee desde ahí.
       if (free === null) free = await framedProbe(id);
       // Si se presionó "Actualizar" mientras tanto, este resultado ya no corresponde
-      if (myGen !== gen) return free;
+      if (myGen !== rounds.current()) return free;
       pdpMem.set(id, free);
       if (key && free !== null) { try { store?.set({ [key]: { t: Date.now(), free } }); } catch (_) {} }
       return free;
@@ -784,7 +946,7 @@
         const myGen = card._ipcGen;
         pdpRunning++;
         pdpCheck(card.dataset.ipcId)
-          .then((free) => { if (card._ipcGen === myGen && myGen === gen) { card._ipcPdp = free; paintCard(card); } })
+          .then((free) => { if (card._ipcGen === myGen && myGen === rounds.current()) { card._ipcPdp = free; paintCard(card); } })
           .finally(() => { pdpRunning--; pumpPdp(); });
       }
     }
@@ -888,6 +1050,16 @@
         a.textContent = "Tu dirección elegida no es de Isla de Pascua: no se atenúan productos.";
         panel.insertBefore(a, d);
       } else if (!away && a) a.remove();
+      // Aviso del carro: solo si hay productos que llegan en la página
+      const note = document.querySelector(".ipc-card.ipc-ok") ? cartNote() : "";
+      let c = panel.querySelector(".ipc-cart-note");
+      if (note && !c) {
+        c = document.createElement("div");
+        c.className = "ipc-cart-note";
+        panel.insertBefore(c, d);
+      }
+      if (c && !note) c.remove();
+      else if (c && c.textContent !== note) c.textContent = note;
     }
 
     // ---------- iPhone: quedarse en Safari ----------
@@ -957,6 +1129,7 @@
         const mi = (await store?.get("ipcMeli"))?.ipcMeli;
         if (mi && typeof mi.member === "boolean") meliInfo = mi;
       } catch (_) {}
+      await loadCartInfo();
       scan();
       refreshMeli();
       purgeCache();
@@ -1115,6 +1288,10 @@
             calcWaiting.get(d.id)(d.q || null);
             calcWaiting.delete(d.id);
           }
+          if (d.ipcCartRes === true && cartWaiting) {
+            cartWaiting(d.cart || null);
+            cartWaiting = null;
+          }
         });
         f.src = "https://www.mercadolibre.cl/ayuda#ipc-calc";
         document.body.appendChild(f);
@@ -1130,6 +1307,19 @@
         setTimeout(() => { if (calcWaiting.has(id)) { calcWaiting.delete(id); resolve(null); } }, PROBE_TIMEOUT_MS);
       });
     }
+    // Carro de compras por el mismo marco de www (Safari, iPhone). Devuelve solo los ids y
+    // estados de envío ya leídos (parseCart), no la página.
+    let cartWaiting = null; // resolve del pedido en curso (uno a la vez: cartBusy)
+    async function proxyCart() {
+      const win = await calcFrameReady();
+      if (!win) { calcFrame = null; return null; }
+      return new Promise((resolve) => {
+        cartWaiting = resolve;
+        win.postMessage({ ipcCartReq: true }, "https://www.mercadolibre.cl");
+        setTimeout(() => { if (cartWaiting === resolve) { cartWaiting = null; resolve(null); } }, PROBE_TIMEOUT_MS);
+      });
+    }
+
     // Dentro del marco de www: responder pedidos de páginas de mercadolibre.cl
     function runCalcProxy() {
       window.addEventListener("message", async (ev) => {
@@ -1137,6 +1327,15 @@
         try { host = new URL(ev.origin).hostname; } catch (_) {}
         if (ev.source !== window.parent || !/(^|\.)mercadolibre\.cl$/.test(host)) return;
         const d = ev.data;
+        if (d && d.ipcCartReq === true) {
+          let cart = null;
+          try {
+            const res = await fetch("/gz/cart/v2", { credentials: "include" });
+            cart = res.ok ? parseCart(await res.text()) : null;
+          } catch (_) {}
+          window.parent.postMessage({ ipcCartRes: true, cart }, ev.origin);
+          return;
+        }
         if (!d || d.ipcCalcReq !== true || !/^MLC\d{6,}$/.test(d.id || "")) return;
         let q = null;
         try {

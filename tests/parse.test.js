@@ -4,7 +4,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { CITY_ID, parseCalc, classifyApi, jsonArrayAfter, cacheKeys } = require("../ml-isla-de-pascua/parse.js");
+const { CITY_ID, parseCalc, classifyApi, jsonArrayAfter, cacheKeys, parseCart, cartVerdict, createRounds } = require("../ml-isla-de-pascua/parse.js");
 
 const ISLAND = "CL-VS_" + CITY_ID;
 const SANTIAGO = "CL-RM_TUxDQ0xBUzc5OTM"; // otra ciudad, solo de ejemplo
@@ -177,4 +177,68 @@ test("API: sin stock y ruta restringida", () => {
   assert.equal(classifyApi(400, { cause: ["stock out"] }).reason, "Sin stock");
   assert.equal(classifyApi(400, { message: "route restricted" }).reason, "No envía a Isla de Pascua");
   assert.equal(classifyApi(200, { options: [] }).reason, "Sin opciones de envío");
+});
+
+// ---------- carro de compras ----------
+// Imita el bloque "tracking" del carro (nov 2026), sin datos personales.
+function cartHtml(items, total = items.length) {
+  const its = items.map(([id, status]) =>
+    `{"quantity":1,"unit_price":6490,"currency_id":"CLP","item":{"id":"${id}","variation_id":"not_apply","listing_type":"gold_special","combinable":false,"item_status":"${status}","highlights":{"id":"not_apply"},"pid":"MLCU1"}}`);
+  return `<html><script>{"tracking":{"loyalty_level":6,"items":[${its.join(",")}]},"resale":{"total_items_count":${total}}}</script></html>`;
+}
+
+test("carro: lee id y estado de envío de cada producto, sin repetir", () => {
+  const c = parseCart(cartHtml([["MLC2085771646", "not_shippable"], ["MLC4465852524", "paused"], ["MLC2085771646", "not_shippable"]]));
+  assert.deepEqual(c.items, [
+    { id: "MLC2085771646", status: "not_shippable" },
+    { id: "MLC4465852524", status: "paused" },
+  ]);
+});
+
+test("carro vacío: lista vacía; sin sesión o sin datos: null", () => {
+  assert.deepEqual(parseCart(cartHtml([], 0)), { items: [] });
+  assert.equal(parseCart("<html>Ingresa tu e-mail</html>"), null);
+  assert.equal(parseCart(""), null);
+});
+
+test("carro: concluye si acepta los productos que llegan a la isla", () => {
+  const ok = { status: "ok" }, no = { status: "no" };
+  const res = new Map([["MLC1", ok], ["MLC2", ok], ["MLC3", no]]);
+  assert.equal(cartVerdict([{ id: "MLC1", status: "not_shippable" }], res), "blocked");
+  assert.equal(cartVerdict([{ id: "MLC1", status: "active" }], res), "works");
+  assert.equal(cartVerdict([{ id: "MLC1", status: "active" }, { id: "MLC2", status: "not_shippable" }], res), "mixed");
+  // Un producto que no llega a la isla y el carro rechaza no dice nada del carro
+  assert.equal(cartVerdict([{ id: "MLC3", status: "not_shippable" }], res), null);
+  // Pausados, agotados o sin consulta: sin conclusión
+  assert.equal(cartVerdict([{ id: "MLC1", status: "paused" }, { id: "MLC9", status: "not_shippable" }], res), null);
+  assert.equal(cartVerdict([], res), null);
+});
+
+// ---------- rondas ("Actualizar envíos") ----------
+
+test("una respuesta de la ronda anterior que llega tarde no se aplica ni se guarda", async () => {
+  const rounds = createRounds();
+  const shown = [], saved = [];
+  // Consulta controlada: se resuelve cuando la prueba quiere
+  const pending = () => { let resolve; const p = new Promise((r) => (resolve = r)); return { p, resolve }; };
+  const run = (q) => {
+    const apply = rounds.guard((r) => shown.push(r));
+    const save = rounds.guard((r) => saved.push(r));
+    return q.p.then((r) => { save(r); apply(r); });
+  };
+
+  const old = pending();
+  const doneOld = run(old); // ronda 0
+  rounds.next(); // el usuario presiona "Actualizar"
+  const fresh = pending();
+  const doneFresh = run(fresh); // ronda 1
+
+  fresh.resolve("nueva");
+  await doneFresh;
+  old.resolve("vieja"); // la vieja llega después
+  await doneOld;
+
+  assert.deepEqual(shown, ["nueva"]);
+  assert.deepEqual(saved, ["nueva"]);
+  assert.equal(rounds.current(), 1);
 });
